@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+chromadb
+pypdf
+python-dotenv
+openai
+slowapi
+httpx

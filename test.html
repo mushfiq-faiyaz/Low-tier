@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clinic Support</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #ffffff;
+            color: #1f2937;
+            margin: 0;
+            padding: 0;
+        }
+        .hero {
+            padding: 80px 20px;
+            text-align: center;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .hero h1 { font-size: 2.4rem; margin-bottom: 12px; color: #111827; }
+        .hero p { font-size: 1.1rem; color: #6b7280; max-width: 560px; margin: 0 auto; }
+        .content { max-width: 720px; margin: 40px auto; padding: 20px; }
+        .content h2 { color: #374151; margin-bottom: 12px; }
+        .content p { color: #4b5563; line-height: 1.6; }
+    </style>
+</head>
+<body>
+
+    <div class="hero">
+        <h1 id="clinic-name">Welcome</h1>
+        <p>Have a question? Click the chat bubble in the bottom right.</p>
+    </div>
+
+    <div class="content">
+        <h2>Our Treatments</h2>
+        <p>Ask our AI assistant about treatments, pricing, or policies.</p>
+    </div>
+
+    <script src="widget.js"></script>
+    <script>
+        fetch("/config").then(r => r.json()).then(d => {
+            if (d.client_name) document.getElementById("clinic-name").textContent = "Welcome to " + d.client_name;
+        }).catch(() => {});
+    </script>
+
+</body>
+</html>

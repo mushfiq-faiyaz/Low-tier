@@ -2,8 +2,8 @@
 // Endpoint: https://lite-rag.onrender.com/chat/stream
 
 (function () {
-    const API_URL = window.location.origin + "/chat"; 
-    const CONFIG_URL = API_URL.replace('/chat/stream', '/config');
+    const API_URL     = window.location.origin + "/chat/stream";
+    const CONFIG_URL  = window.location.origin + "/config";
     const SESSION_URL = window.location.origin + "/session";
     let _authToken = null;
 
@@ -52,6 +52,7 @@
     // --- State ---
     let chatLog = [];
     let isOpen = false;
+    let userScrolledUp = false; 
 
     // --- Icons ---
     const iconChat = `<svg viewBox="0 0 24 24" fill="currentColor" style="width:22px; height:22px;"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`;
@@ -104,7 +105,8 @@
         #lr-reset:hover, #lr-close:hover { opacity: 1; }
 
         #lr-messages {
-            flex: 1; padding: 16px; overflow-y: auto;
+            flex: 1; min-height: 0; 
+            padding: 16px; overflow-y: auto;
             display: flex; flex-direction: column; gap: 10px;
             background: #ffffff;
         }
@@ -143,7 +145,20 @@
         .lr-timestamp { font-size: 10px; color: #9ca3af; margin-top: 4px; }
         .lr-msg.user .lr-timestamp { color: rgba(255,255,255,0.7); text-align: right; }
 
-        .lr-typing-bubble { color: #6b7280; font-style: italic; }
+        /* 3-Dot Typing Animation */
+        .lr-typing-indicator {
+            display: flex; align-items: center; gap: 4px; height: 18px; padding: 0 4px;
+        }
+        .lr-typing-indicator span {
+            width: 6px; height: 6px; background-color: #9ca3af; border-radius: 50%;
+            display: inline-block; animation: lr-bounce 1.4s infinite ease-in-out both;
+        }
+        .lr-typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+        .lr-typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes lr-bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
 
         .lr-quick-actions {
             display: flex; flex-direction: column; align-items: flex-start;
@@ -181,13 +196,14 @@
 
         #lr-input-area {
             padding: 8px 12px 10px 12px; background: white;
-            display: flex; align-items: flex-end; gap: 8px;
+            display: flex; align-items: center; gap: 8px;
         }
         #lr-input {
-            flex: 1; padding: 9px 12px; border: 1px solid #d1d5db;
+            flex: 1; padding: 0 14px; border: 1px solid #d1d5db;
             border-radius: 18px; outline: none; font-size: 14px;
-            background: #ffffff; font-family: inherit; line-height: 1.4;
-            max-height: 100px; min-height: 38px; overflow-y: auto; resize: none;
+            background: #ffffff; font-family: inherit;
+            height: 38px;
+            box-sizing: border-box;
         }
         #lr-input:focus { border-color: ${PRIMARY_COLOR}; box-shadow: 0 0 0 3px rgba(30,64,175,0.12); }
 
@@ -278,7 +294,7 @@
             </div>
 
             <div id="lr-input-area">
-                <textarea id="lr-input" placeholder="Type your message..." rows="1"></textarea>
+                <input type="text" id="lr-input" placeholder="Type your message..." autocomplete="off" />
                 <button id="lr-send" aria-label="Send">${iconSend}</button>
             </div>
 
@@ -311,13 +327,25 @@
         return d.getHours().toString().padStart(2, '0') + ":" + d.getMinutes().toString().padStart(2, '0');
     }
 
+    function scrollToBottom() {
+        if (userScrolledUp) return;
+        requestAnimationFrame(() => {
+            messages.scrollTop = messages.scrollHeight;
+        });
+    }
+
+    messages.addEventListener('scroll', () => {
+        const isAtBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 50;
+        userScrolledUp = !isAtBottom;
+    });
+
     function formatText(text) {
         if (!text) return "";
         let cleanText = text.replace(/<[^>]*>?/gm, (m) => (m.includes('<li>') ? '- ' : ''));
         let html = cleanText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        html = html.replace(/([£$€]\s?[\d,]+(?:\.\d{2})?)/g, '<strong>$1</strong>');
-        html = html.replace(/([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/g, '<strong>$1</strong>');
-        html = html.replace(/\b(0\d{2,4}[\s-]?\d{3,4}[\s-]?\d{3,4})\b/g, '<strong>$1</strong>');
+        
+        // NOTE: Removed the bold tags for prices, emails, and phone numbers here.
+        
         html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
         html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
         html = html.replace(/^\s*[-*]\s+(.*)$/gm, "<li>$1</li>");
@@ -364,7 +392,7 @@
             row.className = 'lr-system-msg-row';
             row.innerHTML = `<div class="lr-system-msg">${text}</div>`;
             messages.appendChild(row);
-            messages.scrollTop = messages.scrollHeight;
+            scrollToBottom();
             return row;
         }
         const row = document.createElement('div');
@@ -372,7 +400,7 @@
         const avatar = role === 'user' ? '' : botAvatarHtml;
         row.innerHTML = avatar + `<div class="lr-msg ${role}"><div class="lr-msg-text">${formatText(text)}</div><div class="lr-timestamp">${time}</div></div>`;
         messages.appendChild(row);
-        messages.scrollTop = messages.scrollHeight;
+        scrollToBottom();
         return row;
     }
 
@@ -389,7 +417,7 @@
             chipsRow.appendChild(chip);
         });
         messages.appendChild(chipsRow);
-        messages.scrollTop = messages.scrollHeight;
+        scrollToBottom();
     }
 
     function renderGreeting() {
@@ -460,12 +488,11 @@
     win.addEventListener('click', (e) => e.stopPropagation());
 
     // --- Input ---
-    input.addEventListener('input', () => {
-        input.style.height = 'auto';
-        input.style.height = Math.min(input.scrollHeight, 100) + 'px';
-    });
     input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+        if (e.key === 'Enter') { 
+            e.preventDefault(); 
+            sendMessage(); 
+        }
     });
     sendBtn.onclick = sendMessage;
 
@@ -481,22 +508,23 @@
 
         incrementLimits();
         removeInitialChips();
+        userScrolledUp = false; 
 
         const tUser = getTime();
         renderMessage('user', text, tUser);
         chatLog.push({ role: 'user', content: text, time: tUser });
         saveChat();
 
-        input.value = "";
-        input.style.height = '38px';
+        input.value = ""; 
         input.disabled = true;
         sendBtn.disabled = true;
 
         const botRow = document.createElement('div');
         botRow.className = 'lr-msg-row bot';
-        botRow.innerHTML = botAvatarHtml + `<div class="lr-msg bot lr-typing-bubble">Thinking...</div>`;
+        // 3-dot loader added here
+        botRow.innerHTML = botAvatarHtml + `<div class="lr-msg bot"><div class="lr-typing-indicator"><span></span><span></span><span></span></div></div>`;
         messages.appendChild(botRow);
-        messages.scrollTop = messages.scrollHeight;
+        scrollToBottom();
 
         const botDiv = botRow.querySelector('.lr-msg');
         let accumulatedText = "";
@@ -509,6 +537,8 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ message: text })
             });
+
+            if (!res.ok) throw new Error("HTTP " + res.status);
 
             const reader = res.body.getReader();
             const decoder = new TextDecoder("utf-8");
@@ -530,11 +560,11 @@
                     let event;
                     try { event = JSON.parse(dataString); } catch (err) { continue; }
 
-                    if (event.type === "sources") continue; // Low Tier: no source UI
+                    if (event.type === "sources") continue; 
 
                     if (event.type === "token") {
                         if (isFirstChunk) {
-                            botDiv.classList.remove('lr-typing-bubble');
+                            // Replaces the 3-dot loader with the actual text span
                             botDiv.innerHTML = '<div class="lr-msg-text"><span class="lr-stream-text"></span></div>';
                             streamTextNode = botDiv.querySelector('.lr-stream-text');
                             isFirstChunk = false;
@@ -542,14 +572,13 @@
                         accumulatedText += event.data;
                         if (streamTextNode) {
                             streamTextNode.textContent += event.data;
-                            messages.scrollTop = messages.scrollHeight;
                         }
                     }
                 }
             }
 
             const finalText = accumulatedText.trim() === ""
-                ? "I don't have that information. Please contact the clinic."
+                ? "I don't have that information. Please contact the clinic directly."
                 : accumulatedText;
 
             const tBot = getTime();
@@ -558,7 +587,7 @@
             saveChat();
 
         } catch (error) {
-            botDiv.classList.remove('lr-typing-bubble');
+            console.error("Chat stream error:", error);
             botDiv.innerHTML = '<div class="lr-msg-text" style="color:#dc2626;">Sorry, I am having trouble connecting right now.</div>';
         } finally {
             input.disabled = false;

@@ -56,7 +56,11 @@ def fix_typos(text):
     for w in words:
         clean_w = re.sub(r'[^\w]', '', w.lower())
         if len(clean_w) > 4 and clean_w not in _vocab:
-            matches = difflib.get_close_matches(clean_w, _vocab, n=1, cutoff=0.85)
+            # FIX: cutoff lowered 0.85 -> 0.80 so near-misses like
+            # "suneji" (0.833) -> "soneji" are corrected. 0.85 was too strict
+            # and silently let those typos through, causing the LLM to
+            # answer "I don't have that information" for real staff names.
+            matches = difflib.get_close_matches(clean_w, _vocab, n=1, cutoff=0.80)
             if matches:
                 fixed_words.append(matches[0] + (w[-1] if not w[-1].isalnum() else ""))
             else:

@@ -606,12 +606,19 @@
 
             const tBot = getTime();
             
-            // Pop the text in.
-            // Note: We do NOT call scrollToBottom() here, so it doesn't yank the user down.
+            // --- THE SCROLL FIX ---
+            // Capture current scroll position BEFORE injecting the text
+            // This stops the browser from auto-scrolling to the bottom when the height expands.
+            const prevScrollPos = messages.scrollTop;
+
+            // Pop the text in
             botDiv.innerHTML = `<div class="lr-msg-text">${formatText(finalText)}</div><div class="lr-timestamp">${tBot}</div>`;
             
             chatLog.push({ role: 'assistant', content: finalText, time: tBot });
             saveChat();
+
+            // Restore the scroll position so the user stays exactly where the 3 dots were
+            messages.scrollTop = prevScrollPos;
 
         } catch (error) {
             console.error("Chat stream error:", error);

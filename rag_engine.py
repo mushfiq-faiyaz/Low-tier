@@ -19,6 +19,7 @@ _response_cache = {}
 
 # --- VECTOR SEARCH SETUP (ChromaDB only — no BM25) ---
 _vocab = set()
+_collection = None
 
 try:
     _client = chromadb.PersistentClient(path=DB_DIR)
@@ -37,6 +38,9 @@ except Exception as e:
 
 def warm_up():
     """Load the Chroma ONNX embedder + HNSW index once at startup."""
+    if _collection is None:
+        print("⚠️ RAG warm-up skipped: ChromaDB collection is not loaded.")
+        return
     try:
         _collection.query(query_texts=["warmup"], n_results=1)
         print("✅ RAG warm-up complete (embedder + index loaded)")
@@ -89,6 +93,9 @@ def clean_llm_output(text):
 
 def get_context(search_query: str):
     """Pure vector retrieval via ChromaDB. No BM25, no RRF."""
+    if _collection is None:
+        return None, []
+        
     try:
         search_query = normalize_hyphens(search_query)
 

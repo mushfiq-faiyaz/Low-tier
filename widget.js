@@ -2,9 +2,35 @@
 // Endpoint: https://lite-rag.onrender.com/chat/stream
 
 (function () {
-    const API_URL = "https://lite-rag.onrender.com/chat/stream";
+    const API_URL = window.location.origin + "/chat"; 
     const CONFIG_URL = API_URL.replace('/chat/stream', '/config');
-    const AUTH_TOKEN = "my_secret_token_123";
+    const SESSION_URL = window.location.origin + "/session";
+    let _authToken = null;
+
+    async function _fetchSessionToken() {
+        try {
+            const res = await fetch(SESSION_URL, { method: "POST" });
+            if (!res.ok) throw new Error("Session request failed");
+            const data = await res.json();
+            _authToken = data.token;
+        } catch (e) {
+            console.error("Failed to obtain session token", e);
+            _authToken = null;
+        }
+    }
+
+    async function _authedFetch(url, options) {
+        if (!_authToken) await _fetchSessionToken();
+        options.headers = options.headers || {};
+        options.headers["X-Auth-Token"] = _authToken || "";
+        let res = await fetch(url, options);
+        if (res.status === 401) {
+            await _fetchSessionToken();
+            options.headers["X-Auth-Token"] = _authToken || "";
+            res = await fetch(url, options);
+        }
+        return res;
+    }
 
     // --- Basic theme ---
     const PRIMARY_COLOR = "#1e40af";
@@ -478,9 +504,9 @@
         let streamTextNode = null;
 
         try {
-            const res = await fetch(API_URL, {
+            const res = await _authedFetch(API_URL, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-Auth-Token': AUTH_TOKEN },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ message: text })
             });
 
@@ -643,5 +669,6 @@
         .catch(err => console.log("Config load failed", err));
 
     // --- Boot ---
+    _fetchSessionToken();
     loadChat();
 })();

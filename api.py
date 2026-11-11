@@ -3,13 +3,17 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
+
 from slowapi.errors import RateLimitExceeded
 from contextlib import asynccontextmanager
 from rag_engine import ask_bot, stream_bot, warm_up as warm_up_rag
 from llm_client import warm_up_clients
 import os
 import json
+import secrets
+import time
+import datetime
+import threading
 from dotenv import load_dotenv
 
 from client_config import (
@@ -18,9 +22,69 @@ from client_config import (
 )
 
 load_dotenv()
-AUTH_TOKEN = os.getenv("AUTH_TOKEN", "my_secret_token_123")
 
-limiter = Limiter(key_func=get_remote_address)
+# --- Auth ---
+# AUTH_TOKEN is an optional admin/testing token (e.g. for cURL).
+# The widget uses short-lived session tokens issued by POST /session.
+AUTH_TOKEN = os.getenv("AUTH_TOKEN", "")
+
+# --- CORS ---
+_raw_origins = os.getenv("ALLOWED_ORIGINS", "")
+ALLOWED_ORIGINS = [o.strip() for o in _raw_origins.split(",") if o.strip()]
+
+# --- Session management ---
+_sessions = {}       # token -> {"ip": str, "created_at": float}
+_daily_usage = {}    # "ip|YYYY-MM-DD" -> request count
+_session_lock = threading.Lock()
+SESSION_TTL = 3600            # seconds — session tokens live 1 hour
+DAILY_LIMIT_PER_IP = 100      # server-enforced daily request cap
+
+
+def _get_real_ip(request: Request) -> str:
+    """Extract the real client IP behind a reverse proxy."""
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host
+
+
+def _cleanup_sessions():
+    today = datetime.date.today().isoformat()
+    now = time.time()
+    expired = [t for t, s in _sessions.items() if now - s["created_at"] > SESSION_TTL]
+    for t in expired:
+        del _sessions[t]
+    old_keys = [k for k in _daily_usage if not k.endswith(today)]
+    for k in old_keys:
+        del _daily_usage[k]
+
+
+def _validate_token(token: str, request: Request):
+    """Validate an X-Auth-Token: either a live session token or the admin token."""
+    if not token:
+        raise HTTPException(status_code=401, detail="Missing token")
+    # Admin token (set via env var) — always valid
+    if AUTH_TOKEN and token == AUTH_TOKEN:
+        return
+    # Session token
+    with _session_lock:
+        session = _sessions.get(token)
+        if not session:
+            raise HTTPException(status_code=401, detail="Invalid or expired token")
+        if time.time() - session["created_at"] > SESSION_TTL:
+            del _sessions[token]
+            raise HTTPException(status_code=401, detail="Session expired")
+        # Enforce server-side daily limit
+        ip = session["ip"]
+        today = datetime.date.today().isoformat()
+        daily_key = f"{ip}|{today}"
+        count = _daily_usage.get(daily_key, 0)
+        if count >= DAILY_LIMIT_PER_IP:
+            raise HTTPException(status_code=429, detail="Daily limit reached")
+        _daily_usage[daily_key] = count + 1
+
+
+limiter = Limiter(key_func=_get_real_ip)
 
 
 @asynccontextmanager
@@ -34,12 +98,21 @@ app = FastAPI(lifespan=lifespan)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+if ALLOWED_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=ALLOWED_ORIGINS,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "X-Auth-Token"],
+    )
+else:
+    # Local development fallback — allow everything
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 
 @app.get("/")
@@ -64,6 +137,22 @@ def get_config():
     }
 
 
+@app.post("/session")
+@limiter.limit("10/minute")
+def create_session(request: Request):
+    """Issue a short-lived session token for the chat widget."""
+    ip = _get_real_ip(request)
+    with _session_lock:
+        _cleanup_sessions()
+        today = datetime.date.today().isoformat()
+        daily_key = f"{ip}|{today}"
+        if _daily_usage.get(daily_key, 0) >= DAILY_LIMIT_PER_IP:
+            raise HTTPException(status_code=429, detail="Daily limit reached")
+        token = secrets.token_urlsafe(32)
+        _sessions[token] = {"ip": ip, "created_at": time.time()}
+    return {"token": token}
+
+
 class ChatRequest(BaseModel):
     message: str
 
@@ -76,8 +165,7 @@ def health():
 @app.post("/chat")
 @limiter.limit("10/minute")
 def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
-    if x_auth_token != AUTH_TOKEN:
-        raise HTTPException(status_code=401, detail="Unauthorized")
+    _validate_token(x_auth_token, request)
     try:
         result = ask_bot(req.message)
         answer = result.get("answer", "")
@@ -98,8 +186,7 @@ def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
 @app.post("/chat/stream")
 @limiter.limit("10/minute")
 def chat_stream(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
-    if x_auth_token != AUTH_TOKEN:
-        raise HTTPException(status_code=401, detail="Unauthorized")
+    _validate_token(x_auth_token, request)
 
     def event_generator():
         has_sent_text = False

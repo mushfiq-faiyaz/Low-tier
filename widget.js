@@ -145,13 +145,22 @@
         .lr-timestamp { font-size: 10px; color: #9ca3af; margin-top: 4px; }
         .lr-msg.user .lr-timestamp { color: rgba(255,255,255,0.7); text-align: right; }
 
-        /* Static 3-Dot Indicator (Low Tier) */
+        /* Basic 3-Dot Indicator with subtle pulse */
         .lr-typing-indicator {
             display: flex; align-items: center; gap: 4px; height: 18px; padding: 0 4px;
         }
         .lr-typing-indicator span {
             width: 6px; height: 6px; background-color: #9ca3af; border-radius: 50%;
             display: inline-block;
+            animation: lr-basic-pulse 1.2s infinite ease-in-out;
+        }
+        .lr-typing-indicator span:nth-child(1) { animation-delay: 0s; }
+        .lr-typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .lr-typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes lr-basic-pulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
         }
 
         .lr-quick-actions {
@@ -337,7 +346,6 @@
         if (!text) return "";
         let cleanText = text.replace(/<[^>]*>?/gm, (m) => (m.includes('<li>') ? '- ' : ''));
         let html = cleanText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        
         html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
         html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
         html = html.replace(/^\s*[-*]\s+(.*)$/gm, "<li>$1</li>");
@@ -346,6 +354,30 @@
         html = html.replace(/(?:<li>.*?<\/li>)+/gs, (m) => `<ul>${m}</ul>`);
         html = html.replace(/<br><\/ul>/g, "</ul>").replace(/<ul><br>/g, "<ul>");
         return html;
+    }
+
+    function isFastPath(text) {
+        const q = text.toLowerCase().trim();
+        if (["hello", "hi ", "hey", "good morning", "good afternoon"].some(w => q.includes(w))) return true;
+        if (["thank", "thanks"].some(w => q.includes(w))) return true;
+        
+        const emergency_keywords = ["bleed", "bleeding", "severe pain", "swelling", "can't swallow", "trouble swallowing", "can't breathe", "knocked out", "broken tooth", "fell out", "trauma", "abscess"];
+        if (emergency_keywords.some(w => q.includes(w)) && !["last year", "past", "previously", "used to"].some(w => q.includes(w))) return true;
+
+        const rank_words = ["best", "top", "most famous", "recommended"];
+        const staff_words = ["dentist", "doctor", "dr", "surgeon", "hygienist", "staff", "team", "orthodontist", "periodontist", "endodontist"];
+        if (rank_words.some(r => q.includes(r)) && staff_words.some(s => q.includes(s))) return true;
+
+        if (INSTANT_ANSWERS) {
+            for (const key in INSTANT_ANSWERS) {
+                if (INSTANT_ANSWERS[key].keywords.some(kw => q.includes(kw))) {
+                    if (key === "hours_weekday" && ["saturday", "sunday", "weekend"].some(w => q.includes(w))) continue;
+                    if (key === "hours_weekday" && ["evening", "night", "late"].some(w => q.includes(w))) continue;
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     function saveChat() {
@@ -502,6 +534,9 @@
         removeInitialChips();
         userScrolledUp = false; 
 
+        const isFast = isFastPath(text); 
+        const startTime = Date.now();
+
         const tUser = getTime();
         renderMessage('user', text, tUser);
         chatLog.push({ role: 'user', content: text, time: tUser });
@@ -513,15 +548,12 @@
 
         const botRow = document.createElement('div');
         botRow.className = 'lr-msg-row bot';
-        // Static 3-dot loader added here
         botRow.innerHTML = botAvatarHtml + `<div class="lr-msg bot"><div class="lr-typing-indicator"><span></span><span></span><span></span></div></div>`;
         messages.appendChild(botRow);
         scrollToBottom();
 
         const botDiv = botRow.querySelector('.lr-msg');
         let accumulatedText = "";
-        let isFirstChunk = true;
-        let streamTextNode = null;
 
         try {
             const res = await _authedFetch(API_URL, {
@@ -555,16 +587,7 @@
                     if (event.type === "sources") continue; 
 
                     if (event.type === "token") {
-                        if (isFirstChunk) {
-                            // Replaces the 3-dot loader with the actual text span
-                            botDiv.innerHTML = '<div class="lr-msg-text"><span class="lr-stream-text"></span></div>';
-                            streamTextNode = botDiv.querySelector('.lr-stream-text');
-                            isFirstChunk = false;
-                        }
                         accumulatedText += event.data;
-                        if (streamTextNode) {
-                            streamTextNode.textContent += event.data;
-                        }
                     }
                 }
             }
@@ -573,8 +596,20 @@
                 ? "I don't have that information. Please contact the clinic directly."
                 : accumulatedText;
 
+            // Delay for standard AI answers
+            if (!isFast) {
+                const elapsed = Date.now() - startTime;
+                if (elapsed < 3000) {
+                    await new Promise(resolve => setTimeout(resolve, 3000 - elapsed));
+                }
+            }
+
             const tBot = getTime();
+            
+            // Pop the text in.
+            // Note: We do NOT call scrollToBottom() here, so it doesn't yank the user down.
             botDiv.innerHTML = `<div class="lr-msg-text">${formatText(finalText)}</div><div class="lr-timestamp">${tBot}</div>`;
+            
             chatLog.push({ role: 'assistant', content: finalText, time: tBot });
             saveChat();
 

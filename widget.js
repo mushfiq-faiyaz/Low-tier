@@ -145,19 +145,13 @@
         .lr-timestamp { font-size: 10px; color: #9ca3af; margin-top: 4px; }
         .lr-msg.user .lr-timestamp { color: rgba(255,255,255,0.7); text-align: right; }
 
-        /* 3-Dot Typing Animation */
+        /* Static 3-Dot Indicator (Low Tier) */
         .lr-typing-indicator {
             display: flex; align-items: center; gap: 4px; height: 18px; padding: 0 4px;
         }
         .lr-typing-indicator span {
             width: 6px; height: 6px; background-color: #9ca3af; border-radius: 50%;
-            display: inline-block; animation: lr-bounce 1.4s infinite ease-in-out both;
-        }
-        .lr-typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
-        .lr-typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
-        @keyframes lr-bounce {
-            0%, 80%, 100% { transform: scale(0); }
-            40% { transform: scale(1); }
+            display: inline-block;
         }
 
         .lr-quick-actions {
@@ -344,8 +338,6 @@
         let cleanText = text.replace(/<[^>]*>?/gm, (m) => (m.includes('<li>') ? '- ' : ''));
         let html = cleanText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         
-        // NOTE: Removed the bold tags for prices, emails, and phone numbers here.
-        
         html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
         html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
         html = html.replace(/^\s*[-*]\s+(.*)$/gm, "<li>$1</li>");
@@ -521,7 +513,7 @@
 
         const botRow = document.createElement('div');
         botRow.className = 'lr-msg-row bot';
-        // 3-dot loader added here
+        // Static 3-dot loader added here
         botRow.innerHTML = botAvatarHtml + `<div class="lr-msg bot"><div class="lr-typing-indicator"><span></span><span></span><span></span></div></div>`;
         messages.appendChild(botRow);
         scrollToBottom();

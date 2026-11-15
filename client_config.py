@@ -5,11 +5,11 @@
 # No memory settings, no lead-capture config,
 # no premium styling — those are Mid/Max features.
 
-CLIENT_NAME = "Pall Mall Dental"
-CLINIC_PHONE = "020 7766 7150"
-CLINIC_EMAIL = "info@pallmalldental.co.uk"
-CLINIC_ADDRESS = "15 Pall Mall, London SW1Y 5LU"
-BOOKING_URL = "https://uk.dentalhub.online/soe/new/Pall%20Mall%20Dental%20Clinic?pid=UKOSS02"
+CLIENT_NAME = "Bright Smile Dental"
+CLINIC_PHONE = "0161 234 5678"
+CLINIC_EMAIL = "hello@brightsmile.co.uk"
+CLINIC_ADDRESS = "42 King Street, Manchester M2 4LQ"
+BOOKING_URL = "https://booking.brightsmile.co.uk"
 
 QUICK_ACTIONS = [
     "Book Appointment",
@@ -38,7 +38,7 @@ INSTANT_ANSWERS = {
     },
     "broad_pricing": {
         "keywords": ["treatment pricing", "price list", "all prices", "pricing"],
-        "response": "We offer a range of treatments. Here are some popular options:\n- Dental Check-up: £80\n- Invisalign: from £1900\n- Dental Implants: £3400\n- Teeth Whitening: £460\n\nWould you like the price for a specific treatment? I have the full fee guide."
+        "response": "We offer a range of treatments. Here are some popular options:\n- Dental Check-up: £75\n- Invisalign: from £1800\n- Dental Implants: £3200\n- Teeth Whitening: £425\n\nWould you like the price for a specific treatment? I have the full fee guide."
     },
     "emergency_info": {
         "keywords": ["emergency dentist", "emergency"],
@@ -46,15 +46,15 @@ INSTANT_ANSWERS = {
     },
     "hours_weekend": {
         "keywords": ["saturday", "sunday", "weekend"],
-        "response": "No, we are closed on Saturdays and Sundays. For out-of-hours emergencies, please call NHS 111."
+        "response": "We are open on Saturdays from 9:00 am to 1:00 pm. We are closed on Sundays. For out-of-hours emergencies, please call NHS 111."
     },
     "hours_evening": {
         "keywords": ["evening", "night", "late"],
-        "response": "We close at 5:30 pm, so we are not open in the evening. However, we do have late opening available on Wednesdays."
+        "response": "We normally close at 5:30 pm, but we offer late evening appointments on Wednesdays until 7:00 pm."
     },
     "hours_weekday": {
         "keywords": ["hours", "open", "time", "monday", "tuesday", "wednesday", "thursday", "friday", "opening hours"],
-        "response": "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late opening available on Wednesdays."
+        "response": "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late evening hours on Wednesdays until 7:00 pm. Saturdays 9:00 am to 1:00 pm."
     }
 }
 

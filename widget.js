@@ -356,30 +356,6 @@
         return html;
     }
 
-    function isFastPath(text) {
-        const q = text.toLowerCase().trim();
-        if (["hello", "hi ", "hey", "good morning", "good afternoon"].some(w => q.includes(w))) return true;
-        if (["thank", "thanks"].some(w => q.includes(w))) return true;
-        
-        const emergency_keywords = ["bleed", "bleeding", "severe pain", "swelling", "can't swallow", "trouble swallowing", "can't breathe", "knocked out", "broken tooth", "fell out", "trauma", "abscess"];
-        if (emergency_keywords.some(w => q.includes(w)) && !["last year", "past", "previously", "used to"].some(w => q.includes(w))) return true;
-
-        const rank_words = ["best", "top", "most famous", "recommended"];
-        const staff_words = ["dentist", "doctor", "dr", "surgeon", "hygienist", "staff", "team", "orthodontist", "periodontist", "endodontist"];
-        if (rank_words.some(r => q.includes(r)) && staff_words.some(s => q.includes(s))) return true;
-
-        if (INSTANT_ANSWERS) {
-            for (const key in INSTANT_ANSWERS) {
-                if (INSTANT_ANSWERS[key].keywords.some(kw => q.includes(kw))) {
-                    if (key === "hours_weekday" && ["saturday", "sunday", "weekend"].some(w => q.includes(w))) continue;
-                    if (key === "hours_weekday" && ["evening", "night", "late"].some(w => q.includes(w))) continue;
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
     function saveChat() {
         try { sessionStorage.setItem("ranfie_chat_log", JSON.stringify(chatLog)); } catch (e) {}
     }
@@ -534,9 +510,6 @@
         removeInitialChips();
         userScrolledUp = false; 
 
-        const isFast = isFastPath(text); 
-        const startTime = Date.now();
-
         const tUser = getTime();
         renderMessage('user', text, tUser);
         chatLog.push({ role: 'user', content: text, time: tUser });
@@ -595,14 +568,6 @@
             const finalText = accumulatedText.trim() === ""
                 ? "I don't have that information. Please contact the clinic directly."
                 : accumulatedText;
-
-            // Delay for standard AI answers
-            if (!isFast) {
-                const elapsed = Date.now() - startTime;
-                if (elapsed < 3000) {
-                    await new Promise(resolve => setTimeout(resolve, 3000 - elapsed));
-                }
-            }
 
             const tBot = getTime();
             

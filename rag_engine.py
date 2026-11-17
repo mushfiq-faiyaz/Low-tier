@@ -5,7 +5,7 @@ import difflib
 import time
 import threading
 from dotenv import load_dotenv
-from client_config import SYSTEM_PROMPT, CLINIC_PHONE, CLINIC_EMAIL, INSTANT_ANSWERS
+from client_config import SYSTEM_PROMPT, CLINIC_PHONE, CLINIC_EMAIL, INSTANT_ANSWERS, CLIENT_NAME
 from llm_client import call_llm, stream_llm
 from security import is_blocked, SAFE_REPLY
 
@@ -50,16 +50,27 @@ def warm_up():
         print("⏳ Initializing ChromaDB and embedding model in background...")
         import chromadb
         _client = chromadb.PersistentClient(path=DB_DIR)
-        _collection = _client.get_collection(name=COLLECTION_NAME)
+        try:
+            _collection = _client.get_collection(name=COLLECTION_NAME)
+            _all_docs = _collection.get()["documents"]
+        except Exception:
+            _collection = None
+            _all_docs = []
 
-        # Build a lightweight vocab from the corpus (for typo correction only).
-        _all_docs = _collection.get()["documents"]
+        # If DB is missing, empty, or out-of-sync with current client, auto-rebuild
+        all_text = " ".join(_all_docs).lower() if _all_docs else ""
+        if not _all_docs or (CLIENT_NAME and CLIENT_NAME.lower() not in all_text):
+            print("⚠️ ChromaDB is missing or out-of-sync with current client. Auto-rebuilding knowledge base...")
+            from ingest import build_knowledge_base
+            build_knowledge_base()
+            _collection = _client.get_collection(name=COLLECTION_NAME)
+            _all_docs = _collection.get()["documents"]
+
+        # Build clean vocabulary from the corpus (for typo correction only).
         new_vocab = set()
         for doc in _all_docs:
-            for word in doc.lower().split(" "):
-                clean_word = re.sub(r'[^\w]', '', word)
-                if clean_word and len(clean_word) > 3:
-                    new_vocab.add(clean_word)
+            for word in re.findall(r'[a-zA-Z]{3,}', doc.lower()):
+                new_vocab.add(word)
         _vocab = new_vocab
 
         # Warm up Chroma ONNX embedder + HNSW index once
@@ -78,11 +89,8 @@ def fix_typos(text):
     fixed_words = []
     for w in words:
         clean_w = re.sub(r'[^\w]', '', w.lower())
-        if len(clean_w) > 4 and clean_w not in _vocab:
-            # FIX: cutoff lowered 0.85 -> 0.80 so near-misses like
-            # "whitfeld" (0.833) -> "whitfield" are corrected. 0.85 was too strict
-            # and silently let those typos through, causing the LLM to
-            # answer "I don't have that information" for real staff names.
+        if len(clean_w) >= 4 and clean_w not in _vocab:
+            # Cutoff 0.80 allows catching typos in staff names (e.g. whitfeld -> whitfield, priyaa -> priya)
             matches = difflib.get_close_matches(clean_w, _vocab, n=1, cutoff=0.80)
             if matches:
                 fixed_words.append(matches[0] + (w[-1] if not w[-1].isalnum() else ""))
@@ -126,19 +134,24 @@ def get_context(search_query: str):
     try:
         search_query = normalize_hyphens(search_query)
 
-        results = _collection.query(query_texts=[search_query], n_results=6)
+        # Retrieve top 8 candidate chunks
+        results = _collection.query(query_texts=[search_query], n_results=8)
         docs = results["documents"][0]
         metas = results["metadatas"][0]
 
-        # If price intent, float chunks containing digits to the top.
+        # If price intent, float chunks from fees.txt and chunks with £/digits to the top
         has_price_intent = any(
             w in search_query.lower()
-            for w in ["price", "cost", "fee", "how much", "finance", "payment"]
+            for w in ["price", "prices", "pricing", "cost", "costs", "fee", "fees", "how much", "finance", "payment"]
         )
         if has_price_intent:
             order = sorted(
                 range(len(docs)),
-                key=lambda i: 1 if any(c.isdigit() for c in docs[i]) else 0,
+                key=lambda i: (
+                    2 if "fees.txt" in metas[i].get("source", "") else 0,
+                    1 if "£" in docs[i] else 0,
+                    1 if any(c.isdigit() for c in docs[i]) else 0,
+                ),
                 reverse=True,
             )
             docs = [docs[i] for i in order]
@@ -148,7 +161,8 @@ def get_context(search_query: str):
         sources = []
         seen = set()
 
-        for chunk, meta in zip(docs, metas):
+        # Pass the top 6 most relevant chunks to the LLM
+        for chunk, meta in zip(docs[:6], metas[:6]):
             context_text += f"\n---\n{chunk}\n"
             src = meta.get('source', '')
             if src and src not in seen and len(sources) < 2:
@@ -168,12 +182,18 @@ def check_fast_path(question: str):
     if any(w in q for w in ["thank", "thanks"]):
         return "You're welcome! Let me know if you need anything else."
 
+    # Check for price intent - pricing questions should be routed to RAG with exact fees from fees.txt
+    is_price_intent = any(
+        w in q for w in ["price", "prices", "pricing", "cost", "costs", "how much", "fee", "fees", "quote", "charge"]
+    )
+
     emergency_keywords = [
         "bleed", "bleeding", "severe pain", "swelling",
         "can't swallow", "trouble swallowing", "can't breathe",
         "knocked out", "broken tooth", "fell out", "trauma", "abscess",
     ]
-    if any(w in q for w in emergency_keywords):
+    # Only trigger emergency fast-path if it is not an inquiry about emergency appointment cost/fee
+    if any(w in q for w in emergency_keywords) and not is_price_intent:
         if not any(w in q for w in ["last year", "past", "previously", "used to"]):
             return (
                 "This sounds like a dental emergency. If you have trouble swallowing, "
@@ -193,6 +213,10 @@ def check_fast_path(question: str):
         return "I'm sorry, but I can't comply with that."
 
     for key, data in INSTANT_ANSWERS.items():
+        # Do not hijack specific price questions with generic booking or emergency text
+        if is_price_intent and key in ["booking_link", "emergency_info"]:
+            continue
+
         if any(kw in q for kw in data["keywords"]):
             if key == "hours_weekday" and any(w in q for w in ["saturday", "sunday", "weekend"]):
                 continue

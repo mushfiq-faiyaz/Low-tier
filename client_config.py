@@ -21,11 +21,11 @@ QUICK_ACTIONS = [
 # --- INSTANT FAST-PATH ANSWERS ---
 INSTANT_ANSWERS = {
     "location": {
-        "keywords": ["where", "located", "address", "postcode", "situated", "find you"],
+        "keywords": ["where are you", "where is the clinic", "where is the practice", "clinic address", "address", "postcode", "find you"],
         "response": f"Our clinic is located at {CLINIC_ADDRESS}."
     },
     "phone": {
-        "keywords": ["phone", "number", "call you", "telephone"],
+        "keywords": ["phone number", "contact number", "call you", "phone", "telephone"],
         "response": f"You can call us on {CLINIC_PHONE}."
     },
     "email": {
@@ -37,7 +37,7 @@ INSTANT_ANSWERS = {
         "response": f"Here is the booking link: [Book online]({BOOKING_URL})"
     },
     "broad_pricing": {
-        "keywords": ["treatment pricing", "price list", "all prices", "pricing"],
+        "keywords": ["treatment pricing", "price list", "all prices"],
         "response": "We offer a range of treatments. Here are some popular options:\n- Dental Check-up: £75\n- Invisalign: from £1800\n- Dental Implants: £3200\n- Teeth Whitening: £425\n\nWould you like the price for a specific treatment? I have the full fee guide."
     },
     "emergency_info": {
@@ -53,7 +53,7 @@ INSTANT_ANSWERS = {
         "response": "We normally close at 5:30 pm, but we offer late evening appointments on Wednesdays until 7:00 pm."
     },
     "hours_weekday": {
-        "keywords": ["hours", "open", "time", "monday", "tuesday", "wednesday", "thursday", "friday", "opening hours"],
+        "keywords": ["opening hours", "opening times", "open hours", "what time are you open", "when are you open", "hours", "monday", "tuesday", "wednesday", "thursday", "friday"],
         "response": "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late evening hours on Wednesdays until 7:00 pm. Saturdays 9:00 am to 1:00 pm."
     }
 }
@@ -73,11 +73,11 @@ STYLE:
 - Max 4 bullets or 2 short sentences.
 
 RULES:
-- Price: give the TOTAL cost. Give monthly finance only if asked.
+- Price: give the accurate TOTAL cost from the fee guide. If there are multiple options, list them clearly with "-" bullets. Mention monthly finance only if asked.
 - Treatments: if a treatment isn't in the context, say "I don't have that information". Never substitute a similar one.
-- Location: reply with {CLINIC_ADDRESS}.
+- Location: if asked about the location, address, or how to find the clinic, reply with {CLINIC_ADDRESS}.
 - Staff: only talk about the person asked about.
-- Booking: you cannot book. Append exactly: Here is the booking link: [Book online]({BOOKING_URL})
+- Booking: you cannot book. When answering about treatments or appointments, append: Here is the booking link: [Book online]({BOOKING_URL})
 - Unknown answer: say "I don't have that information" and give phone {CLINIC_PHONE} and email {CLINIC_EMAIL}.
 """
 

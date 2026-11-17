@@ -1,8 +1,9 @@
 import os
 import datetime
-import chromadb
 import re
 import difflib
+import time
+import threading
 from dotenv import load_dotenv
 from client_config import SYSTEM_PROMPT, CLINIC_PHONE, CLINIC_EMAIL, INSTANT_ANSWERS
 from llm_client import call_llm, stream_llm
@@ -17,35 +18,57 @@ FALLBACK_MSG = f"I don't have that information. Please contact the clinic direct
 # --- IN-MEMORY CACHE (wipes on deploy, saves API cost during runtime) ---
 _response_cache = {}
 
-# --- VECTOR SEARCH SETUP (ChromaDB only — no BM25) ---
+# --- VECTOR SEARCH SETUP (Lazy loaded in background) ---
 _vocab = set()
 _collection = None
+_client = None
+_ready_event = threading.Event()
+_warmup_lock = threading.Lock()
+_warmup_started = False
 
-try:
-    _client = chromadb.PersistentClient(path=DB_DIR)
-    _collection = _client.get_collection(name=COLLECTION_NAME)
 
-    # Build a lightweight vocab from the corpus (for typo correction only).
-    _all_docs = _collection.get()["documents"]
-    for doc in _all_docs:
-        for word in doc.lower().split(" "):
-            clean_word = re.sub(r'[^\w]', '', word)
-            if clean_word and len(clean_word) > 3:
-                _vocab.add(clean_word)
-except Exception as e:
-    print(f"❌ Index error: {e}")
+def is_ready() -> bool:
+    return _ready_event.is_set()
+
+
+def wait_until_ready(timeout: float = 60.0) -> bool:
+    return _ready_event.wait(timeout=timeout)
 
 
 def warm_up():
-    """Load the Chroma ONNX embedder + HNSW index once at startup."""
-    if _collection is None:
-        print("⚠️ RAG warm-up skipped: ChromaDB collection is not loaded.")
-        return
+    """Load ChromaDB client, collection, build vocab, and warm up ONNX embedder in background."""
+    global _client, _collection, _vocab, _warmup_started
+    with _warmup_lock:
+        if _ready_event.is_set():
+            return
+        if _warmup_started:
+            return
+        _warmup_started = True
+
     try:
+        t0 = time.time()
+        print("⏳ Initializing ChromaDB and embedding model in background...")
+        import chromadb
+        _client = chromadb.PersistentClient(path=DB_DIR)
+        _collection = _client.get_collection(name=COLLECTION_NAME)
+
+        # Build a lightweight vocab from the corpus (for typo correction only).
+        _all_docs = _collection.get()["documents"]
+        new_vocab = set()
+        for doc in _all_docs:
+            for word in doc.lower().split(" "):
+                clean_word = re.sub(r'[^\w]', '', word)
+                if clean_word and len(clean_word) > 3:
+                    new_vocab.add(clean_word)
+        _vocab = new_vocab
+
+        # Warm up Chroma ONNX embedder + HNSW index once
         _collection.query(query_texts=["warmup"], n_results=1)
-        print("✅ RAG warm-up complete (embedder + index loaded)")
+        print(f"✅ RAG warm-up complete in {time.time() - t0:.2f}s (embedder + index loaded)")
     except Exception as e:
         print(f"⚠️ RAG warm-up failed: {e}")
+    finally:
+        _ready_event.set()
 
 
 def fix_typos(text):
@@ -210,6 +233,9 @@ def ask_bot(question: str):
         print(f"⚡ Cache hit for: {cache_key}")
         return _response_cache[cache_key]
 
+    if not is_ready():
+        wait_until_ready(timeout=60.0)
+
     context_text, sources = get_context(fixed_question)
     if not context_text:
         return {"answer": FALLBACK_MSG, "sources": []}
@@ -255,6 +281,9 @@ def stream_bot(question: str):
             yield {"type": "sources", "data": cached["sources"]}
             yield {"type": "token", "data": cached["answer"]}
             return
+
+        if not is_ready():
+            wait_until_ready(timeout=60.0)
 
         context_text, sources = get_context(fixed_question)
         if not context_text:

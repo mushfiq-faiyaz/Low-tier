@@ -1,12 +1,15 @@
 from fastapi import FastAPI, HTTPException, Header, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse, HTMLResponse
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
 
 from slowapi.errors import RateLimitExceeded
 from contextlib import asynccontextmanager
-from rag_engine import ask_bot, stream_bot, warm_up as warm_up_rag
+from rag_engine import (
+    ask_bot, stream_bot, warm_up as warm_up_rag,
+    is_ready as is_rag_ready, wait_until_ready as wait_rag_ready,
+)
 from llm_client import warm_up_clients
 import os
 import json
@@ -86,11 +89,35 @@ def _validate_token(token: str, request: Request):
 
 limiter = Limiter(key_func=_get_real_ip)
 
+_startup_ready = threading.Event()
+
+
+def is_app_ready() -> bool:
+    return _startup_ready.is_set() and is_rag_ready()
+
+
+def wait_until_ready(timeout: float = 60.0) -> bool:
+    ready1 = _startup_ready.wait(timeout=timeout)
+    ready2 = wait_rag_ready(timeout=timeout)
+    return ready1 and ready2
+
+
+def _background_startup():
+    try:
+        print("🚀 Starting background warm-up...")
+        warm_up_rag()
+        warm_up_clients()
+        print("✅ Background warm-up finished: All systems ready!")
+    except Exception as e:
+        print(f"⚠️ Background startup error: {e}")
+    finally:
+        _startup_ready.set()
+
 
 @asynccontextmanager
 async def lifespan(app):
-    warm_up_rag()
-    warm_up_clients()
+    # Launch warm-up immediately in background thread — port opens instantly!
+    threading.Thread(target=_background_startup, daemon=True, name="BackgroundWarmup").start()
     yield
 
 
@@ -158,14 +185,72 @@ class ChatRequest(BaseModel):
 
 
 @app.api_route("/health", methods=["GET", "HEAD"])
-def health():
-    return {"status": "ok"}
+def health(request: Request):
+    ready = is_app_ready()
+    accept = request.headers.get("accept", "")
+    if "text/html" in accept:
+        status_text = "Ready" if ready else "Getting ready..."
+        badge_bg = "#ecfdf5" if ready else "#fffbeb"
+        badge_color = "#059669" if ready else "#d97706"
+        html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Health Check - Dental Assistant</title>
+    <style>
+        body {{
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #f9fafb;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #1f2937;
+        }}
+        .card {{
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 32px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            text-align: center;
+            max-width: 380px;
+            width: 90%;
+        }}
+        .badge {{
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            background: {badge_bg};
+            color: {badge_color};
+            margin-bottom: 12px;
+        }}
+        h1 {{ font-size: 20px; margin: 0 0 8px 0; color: #111827; }}
+        p {{ font-size: 14px; color: #6b7280; margin: 0; line-height: 1.5; }}
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="badge">{status_text}</div>
+        <h1>Server Operational</h1>
+        <p>Port is open and responding.<br>AI Engine: <strong>{status_text}</strong></p>
+    </div>
+</body>
+</html>"""
+        return HTMLResponse(content=html, status_code=200)
+    return {"status": "ok", "ready": ready}
 
 
 @app.post("/chat")
 @limiter.limit("10/minute")
 def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
     _validate_token(x_auth_token, request)
+    if not is_app_ready():
+        wait_until_ready(timeout=60.0)
     try:
         result = ask_bot(req.message)
         answer = result.get("answer", "")
@@ -189,6 +274,15 @@ def chat_stream(request: Request, req: ChatRequest, x_auth_token: str = Header(N
     _validate_token(x_auth_token, request)
 
     def event_generator():
+        # If still getting ready in background, inform client right away
+        if not is_app_ready():
+            yield f"data: {json.dumps({'type': 'status', 'data': 'Getting ready, one moment...'})}\n\n"
+            ready_in_time = wait_until_ready(timeout=60.0)
+            if not ready_in_time:
+                fallback = {"type": "token", "data": "The system took too long getting ready. Please try asking again in a moment."}
+                yield f"data: {json.dumps(fallback)}\n\n"
+                return
+
         has_sent_text = False
 
         for event in stream_bot(req.message):

@@ -102,7 +102,7 @@ if ALLOWED_ORIGINS:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=ALLOWED_ORIGINS,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "HEAD"],
         allow_headers=["Content-Type", "X-Auth-Token"],
     )
 else:
@@ -115,7 +115,7 @@ else:
     )
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def serve_index():
     return FileResponse("test.html")
 
@@ -157,7 +157,7 @@ class ChatRequest(BaseModel):
     message: str
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health():
     return {"status": "ok"}
 

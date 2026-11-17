@@ -67,7 +67,6 @@
     // --- Icons ---
     const iconChat = `<svg viewBox="0 0 24 24" fill="currentColor" style="width:22px; height:22px;"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`;
     const iconClose = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="width:18px; height:18px; display:block;"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
-    const iconRefresh = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:16px; height:16px; display:block;"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path></svg>`;
     const iconSend = `<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:18px; height:18px;"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>`;
     const botAvatarHtml = `<div class="lr-bot-avatar" id="lr-bot-avatar" style="background:${PRIMARY_COLOR}; color:white;">R</div>`;
 
@@ -107,12 +106,12 @@
             display: flex; justify-content: space-between; align-items: center;
         }
         .lr-header-actions { display: flex; gap: 10px; align-items: center; }
-        #lr-reset, #lr-close {
+        #lr-close {
             background: none; border: none; cursor: pointer; padding: 0;
             display: flex; align-items: center; justify-content: center;
             color: white; opacity: 0.9;
         }
-        #lr-reset:hover, #lr-close:hover { opacity: 1; }
+        #lr-close:hover { opacity: 1; }
 
         #lr-messages {
             flex: 1; min-height: 0; 
@@ -242,26 +241,6 @@
         }
         #lr-branding strong { color: #374151; font-weight: 600; }
 
-        #lr-confirm-modal {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.35);
-            display: none; align-items: center; justify-content: center;
-            z-index: 50;
-        }
-        .lr-modal-content {
-            background: white; padding: 20px; border-radius: 10px;
-            width: 85%; max-width: 300px; text-align: center;
-        }
-        .lr-modal-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; color: #111827; }
-        .lr-modal-text { font-size: 13px; color: #4b5563; margin-bottom: 16px; line-height: 1.5; }
-        .lr-modal-actions { display: flex; gap: 8px; }
-        .lr-modal-btn {
-            flex: 1; padding: 9px; border-radius: 8px; font-size: 13px;
-            font-weight: 600; cursor: pointer; border: none;
-        }
-        .lr-btn-cancel { background: #f3f4f6; color: #374151; }
-        .lr-btn-confirm { background: #dc2626; color: white; }
-
         @media (max-width: 480px) {
             #lr-chat-window {
                 width: calc(100vw - 24px); right: 12px; bottom: 74px;
@@ -283,23 +262,11 @@
             <div id="lr-header">
                 <span id="lr-client-name-display">${CLIENT_NAME}</span>
                 <div class="lr-header-actions">
-                    <button id="lr-reset" title="Start again">${iconRefresh}</button>
                     <button id="lr-close" aria-label="Close">${iconClose}</button>
                 </div>
             </div>
 
             <div id="lr-messages"></div>
-
-            <div id="lr-confirm-modal">
-                <div class="lr-modal-content">
-                    <div class="lr-modal-title">Start over?</div>
-                    <div class="lr-modal-text">This will clear your current chat.</div>
-                    <div class="lr-modal-actions">
-                        <button id="lr-confirm-cancel" class="lr-modal-btn lr-btn-cancel">Cancel</button>
-                        <button id="lr-confirm-yes" class="lr-modal-btn lr-btn-confirm">Yes, start over</button>
-                    </div>
-                </div>
-            </div>
 
             <div id="lr-legal-container">
                 <div class="lr-legal-title">Before we start</div>
@@ -330,7 +297,6 @@
     const btn = document.getElementById('lr-chat-btn');
     const win = document.getElementById('lr-chat-window');
     const closeBtn = document.getElementById('lr-close');
-    const resetBtn = document.getElementById('lr-reset');
     const input = document.getElementById('lr-input');
     const sendBtn = document.getElementById('lr-send');
     const messages = document.getElementById('lr-messages');
@@ -338,9 +304,6 @@
     const actionButtons = document.getElementById('lr-action-buttons');
     const inputArea = document.getElementById('lr-input-area');
     const bookBtn = document.getElementById('lr-book-btn');
-    const confirmModal = document.getElementById('lr-confirm-modal');
-    const confirmCancel = document.getElementById('lr-confirm-cancel');
-    const confirmYes = document.getElementById('lr-confirm-yes');
 
     // --- Helpers ---
     function getTime() {
@@ -372,10 +335,6 @@
         html = html.replace(/(?:<li>.*?<\/li>)+/gs, (m) => `<ul>${m}</ul>`);
         html = html.replace(/<br><\/ul>/g, "</ul>").replace(/<ul><br>/g, "<ul>");
         return html;
-    }
-
-    function saveChat() {
-        try { sessionStorage.setItem("ranfie_chat_log", JSON.stringify(chatLog)); } catch (e) {}
     }
 
     function getLimitData() {
@@ -441,7 +400,6 @@
     function renderGreeting() {
         const t = getTime();
         chatLog.push({ role: 'assistant', content: WELCOME_MESSAGE, time: t });
-        saveChat();
         renderMessage('bot', WELCOME_MESSAGE, t);
         renderQuickActions();
     }
@@ -476,13 +434,11 @@
         const tUser = getTime();
         renderMessage('user', action, tUser);
         chatLog.push({ role: 'user', content: action, time: tUser });
-        saveChat();
 
         const tBot = getTime();
         const botText = instantResponse || "I don't have that information. Please contact the clinic directly.";
         renderMessage('bot', botText, tBot);
         chatLog.push({ role: 'assistant', content: botText, time: tBot });
-        saveChat();
     }
 
     // --- Chat open/close ---
@@ -531,7 +487,6 @@
         const tUser = getTime();
         renderMessage('user', text, tUser);
         chatLog.push({ role: 'user', content: text, time: tUser });
-        saveChat();
 
         input.value = ""; 
         input.disabled = true;
@@ -614,7 +569,6 @@
             botDiv.innerHTML = `<div class="lr-msg-text">${formatText(finalText)}</div><div class="lr-timestamp">${tBot}</div>`;
             
             chatLog.push({ role: 'assistant', content: finalText, time: tBot });
-            saveChat();
 
             // Restore the scroll position so the user stays exactly where the 3 dots were
             messages.scrollTop = prevScrollPos;
@@ -634,7 +588,6 @@
     function loadChat() {
         messages.innerHTML = "";
         const isAgreed = localStorage.getItem("ranfie_agreed") === "true";
-        const saved = sessionStorage.getItem("ranfie_chat_log");
 
         if (!isAgreed) {
             input.disabled = true;
@@ -651,25 +604,14 @@
         input.disabled = false;
         sendBtn.disabled = false;
 
-        if (saved) {
-            try {
-                chatLog = JSON.parse(saved) || [];
-            } catch (e) { chatLog = []; }
-            chatLog.forEach((msg) => {
-                if (msg.role === 'system') return;
-                renderMessage(msg.role, msg.content, msg.time);
-            });
-            checkLimits();
-        } else {
-            chatLog = [];
-            const t = getTime();
-            const dateStr = new Date().toLocaleDateString('en-GB');
-            const systemMsg = `You agreed to the Terms of Service on ${dateStr}.`;
-            chatLog.push({ role: 'system', content: systemMsg, time: t });
-            renderMessage('system', systemMsg, t);
-            setTimeout(renderGreeting, 250);
-            checkLimits();
-        }
+        chatLog = [];
+        const t = getTime();
+        const dateStr = new Date().toLocaleDateString('en-GB');
+        const systemMsg = `You agreed to the Terms of Service on ${dateStr}.`;
+        chatLog.push({ role: 'system', content: systemMsg, time: t });
+        renderMessage('system', systemMsg, t);
+        setTimeout(renderGreeting, 250);
+        checkLimits();
     }
 
     // --- Agree handler ---
@@ -691,17 +633,6 @@
         renderMessage('system', systemMsg, t);
         setTimeout(renderGreeting, 250);
         checkLimits();
-    };
-
-    // --- Reset handler ---
-    resetBtn.onclick = () => { confirmModal.style.display = 'flex'; };
-    confirmCancel.onclick = () => { confirmModal.style.display = 'none'; };
-    confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) confirmModal.style.display = 'none'; });
-    confirmYes.onclick = () => {
-        confirmModal.style.display = 'none';
-        sessionStorage.removeItem("ranfie_chat_log");
-        chatLog = [];
-        loadChat();
     };
 
     // --- Config fetch ---

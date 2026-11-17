@@ -189,6 +189,13 @@
             background: white; border-top: 1px solid ${BORDER_COLOR}; padding: 16px; display: none;
         }
         .lr-legal-title { font-size: 15px; font-weight: 600; margin-bottom: 8px; color: #111827; }
+        .lr-legal-badge {
+            display: block; width: 100%; box-sizing: border-box;
+            background: #f3f4f6; color: #6b7280; border: 1px solid #e5e7eb;
+            padding: 6px 10px; border-radius: 7px;
+            font-size: 11.5px; font-weight: 500;
+            margin-bottom: 12px; text-align: left;
+        }
         .lr-legal-text { font-size: 13px; color: #4b5563; margin-bottom: 14px; line-height: 1.5; }
         #lr-inline-agree-btn {
             background: ${PRIMARY_COLOR}; color: white; border: none; padding: 12px;
@@ -296,6 +303,7 @@
 
             <div id="lr-legal-container">
                 <div class="lr-legal-title">Before we start</div>
+                <div class="lr-legal-badge">Powered by RanFie</div>
                 <div class="lr-legal-text">
                     This is an AI assistant, not medical advice. Answers may be incomplete, so please confirm important information with the clinic directly. <strong>In an emergency, call 999.</strong>
                 </div>
@@ -312,7 +320,7 @@
             </div>
 
             <div id="lr-branding">
-                AI assistant. Emergency? 999. Powered by <strong>RanFie</strong>.
+                AI assistant · Medical emergency? Call 999
             </div>
         </div>
     `;

@@ -51,13 +51,57 @@
     const MAX_DAILY_LIMIT = 50;
     const LIMIT_MESSAGE = "My shift has ended for today! Please call the clinic directly for further help.";
 
-    // --- Values from /config ---
-    let CLIENT_NAME = "Dental Clinic";
-    let QUICK_ACTIONS = [];
+    // --- Values from /config (with robust client defaults) ---
+    let CLIENT_NAME = "Bright Smile Dental";
+    let QUICK_ACTIONS = [
+        "Book Appointment",
+        "Treatment Pricing",
+        "Emergency Dentist",
+        "Opening Hours"
+    ];
     let WELCOME_MESSAGE = "Hi! How can I help you today?";
-    let INSTANT_ANSWERS = {};
-    let BOOKING_URL = "";
-    let CLINIC_PHONE = "";
+    let BOOKING_URL = "https://booking.brightsmile.co.uk";
+    let CLINIC_PHONE = "0161 234 5678";
+    let CLINIC_EMAIL = "hello@brightsmile.co.uk";
+    let CLINIC_ADDRESS = "42 King Street, Manchester M2 4LQ";
+    let INSTANT_ANSWERS = {
+        "location": {
+            "keywords": ["where are you", "where is the clinic", "where is the practice", "clinic address", "address", "postcode", "find you"],
+            "response": "Our clinic is located at 42 King Street, Manchester M2 4LQ."
+        },
+        "phone": {
+            "keywords": ["phone number", "contact number", "call you", "phone", "telephone"],
+            "response": "You can call us on 0161 234 5678."
+        },
+        "email": {
+            "keywords": ["email", "mail you", "contact email"],
+            "response": "You can email us at hello@brightsmile.co.uk."
+        },
+        "booking_link": {
+            "keywords": ["booking link", "book online", "how to book", "booking url", "booking", "book appointment"],
+            "response": "Here is the booking link: [Book online](https://booking.brightsmile.co.uk)"
+        },
+        "broad_pricing": {
+            "keywords": ["treatment pricing", "price list", "all prices"],
+            "response": "We offer a range of treatments. Here are some popular options:\n- Dental Check-up: £75\n- Invisalign: from £1800\n- Dental Implants: £3200\n- Teeth Whitening: £425\n\nWould you like the price for a specific treatment? I have the full fee guide."
+        },
+        "emergency_info": {
+            "keywords": ["emergency dentist", "emergency"],
+            "response": "This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at 0161 234 5678."
+        },
+        "hours_weekend": {
+            "keywords": ["saturday", "sunday", "weekend"],
+            "response": "We are open on Saturdays from 9:00 am to 1:00 pm. We are closed on Sundays. For out-of-hours emergencies, please call NHS 111."
+        },
+        "hours_evening": {
+            "keywords": ["evening", "night", "late"],
+            "response": "We normally close at 5:30 pm, but we offer late evening appointments on Wednesdays until 7:00 pm."
+        },
+        "hours_weekday": {
+            "keywords": ["opening hours", "opening times", "open hours", "what time are you open", "when are you open", "hours", "monday", "tuesday", "wednesday", "thursday", "friday"],
+            "response": "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late evening hours on Wednesdays until 7:00 pm. Saturdays 9:00 am to 1:00 pm."
+        }
+    };
 
     // --- State ---
     let chatLog = [];
@@ -382,7 +426,10 @@
     }
 
     function renderQuickActions() {
-        if (!QUICK_ACTIONS.length) return;
+        if (!QUICK_ACTIONS || !QUICK_ACTIONS.length) return;
+        const existing = document.getElementById('lr-initial-chips');
+        if (existing) existing.remove();
+
         const chipsRow = document.createElement('div');
         chipsRow.className = 'lr-quick-actions';
         chipsRow.id = 'lr-initial-chips';
@@ -409,27 +456,51 @@
         if (existing) existing.remove();
     }
 
-    function handleQuickAction(action) {
-        if (!checkLimits()) {
-            removeInitialChips();
-            renderMessage('bot', LIMIT_MESSAGE, getTime());
-            return;
+    function findInstantAnswer(query) {
+        if (!INSTANT_ANSWERS || Object.keys(INSTANT_ANSWERS).length === 0) return null;
+        const lower = query.toLowerCase().trim();
+
+        // Exact matches for standard quick action labels
+        if (lower === "book appointment" || lower === "book online" || lower === "booking") {
+            return INSTANT_ANSWERS["booking_link"] ? INSTANT_ANSWERS["booking_link"].response : `Here is the booking link: [Book online](${BOOKING_URL})`;
         }
-        removeInitialChips();
-        incrementLimits();
+        if (lower === "treatment pricing" || lower === "pricing" || lower === "prices") {
+            return INSTANT_ANSWERS["broad_pricing"] ? INSTANT_ANSWERS["broad_pricing"].response : null;
+        }
+        if (lower === "emergency dentist" || lower === "emergency") {
+            return INSTANT_ANSWERS["emergency_info"] ? INSTANT_ANSWERS["emergency_info"].response : null;
+        }
+        if (lower === "opening hours" || lower === "opening times" || lower === "hours") {
+            return INSTANT_ANSWERS["hours_weekday"] ? INSTANT_ANSWERS["hours_weekday"].response : null;
+        }
 
-        const lower = action.toLowerCase();
-        let instantResponse = null;
+        // Keyword lookup across instant answers
+        for (const key in INSTANT_ANSWERS) {
+            const data = INSTANT_ANSWERS[key];
+            if (!data || !data.keywords) continue;
 
-        if (INSTANT_ANSWERS && Object.keys(INSTANT_ANSWERS).length > 0) {
-            for (const key in INSTANT_ANSWERS) {
-                const data = INSTANT_ANSWERS[key];
-                if (data.keywords.some(kw => lower.includes(kw))) {
-                    instantResponse = data.response;
-                    break;
+            const matched = data.keywords.some(kw => {
+                const k = kw.toLowerCase().trim();
+                return lower === k || lower.includes(k) || k.includes(lower);
+            });
+
+            if (matched) {
+                if (key === "hours_weekday" && (lower.includes("saturday") || lower.includes("sunday") || lower.includes("weekend"))) {
+                    continue;
                 }
+                if (key === "hours_weekday" && (lower.includes("evening") || lower.includes("night") || lower.includes("late"))) {
+                    continue;
+                }
+                return data.response;
             }
         }
+        return null;
+    }
+
+    function handleQuickAction(action) {
+        removeInitialChips();
+
+        const instantResponse = findInstantAnswer(action);
 
         const tUser = getTime();
         renderMessage('user', action, tUser);
@@ -475,12 +546,6 @@
         const text = input.value.trim();
         if (!text) return;
 
-        if (!checkLimits()) {
-            renderMessage('bot', LIMIT_MESSAGE, getTime());
-            return;
-        }
-
-        incrementLimits();
         removeInitialChips();
         userScrolledUp = false; 
 
@@ -489,6 +554,22 @@
         chatLog.push({ role: 'user', content: text, time: tUser });
 
         input.value = ""; 
+
+        // Auto-answer fast path: immediate response, NO LLM CALL
+        const instantResponse = findInstantAnswer(text);
+        if (instantResponse) {
+            const tBot = getTime();
+            renderMessage('bot', instantResponse, tBot);
+            chatLog.push({ role: 'assistant', content: instantResponse, time: tBot });
+            return;
+        }
+
+        if (!checkLimits()) {
+            renderMessage('bot', LIMIT_MESSAGE, getTime());
+            return;
+        }
+
+        incrementLimits();
         input.disabled = true;
         sendBtn.disabled = true;
 
@@ -636,33 +717,50 @@
     };
 
     // --- Config fetch ---
-    fetch(CONFIG_URL)
-        .then(res => res.json())
-        .then(data => {
-            if (data.client_name) {
-                CLIENT_NAME = data.client_name;
-                document.getElementById('lr-client-name-display').innerText = CLIENT_NAME;
-            }
-            if (data.quick_actions) QUICK_ACTIONS = data.quick_actions;
-            if (data.welcome_message) WELCOME_MESSAGE = data.welcome_message;
-            if (data.instant_answers) INSTANT_ANSWERS = data.instant_answers;
-            if (data.booking_url) BOOKING_URL = data.booking_url;
-            if (data.clinic_phone) CLINIC_PHONE = data.clinic_phone;
+    function fetchConfig() {
+        fetch(CONFIG_URL)
+            .then(res => {
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                return res.json();
+            })
+            .then(data => {
+                if (data.client_name) {
+                    CLIENT_NAME = data.client_name;
+                    const nameEl = document.getElementById('lr-client-name-display');
+                    if (nameEl) nameEl.innerText = CLIENT_NAME;
+                    const avatar = document.getElementById('lr-bot-avatar');
+                    if (avatar) avatar.textContent = CLIENT_NAME.charAt(0).toUpperCase();
+                }
+                if (data.quick_actions && Array.isArray(data.quick_actions)) {
+                    QUICK_ACTIONS = data.quick_actions;
+                }
+                if (data.welcome_message) WELCOME_MESSAGE = data.welcome_message;
+                if (data.instant_answers) INSTANT_ANSWERS = data.instant_answers;
+                if (data.booking_url) {
+                    BOOKING_URL = data.booking_url;
+                    if (bookBtn) {
+                        bookBtn.href = BOOKING_URL;
+                        bookBtn.style.display = 'block';
+                    }
+                } else if (bookBtn && !BOOKING_URL) {
+                    bookBtn.style.display = 'none';
+                }
+                if (data.clinic_phone) CLINIC_PHONE = data.clinic_phone;
 
-            const avatar = document.getElementById('lr-bot-avatar');
-            if (avatar && CLIENT_NAME) {
-                avatar.textContent = CLIENT_NAME.charAt(0).toUpperCase();
-            }
-
-            if (BOOKING_URL) {
-                bookBtn.href = BOOKING_URL;
-            } else {
-                bookBtn.style.display = 'none';
-            }
-        })
-        .catch(err => console.log("Config load failed", err));
+                // If greeting is already showing and user hasn't clicked chips yet, refresh or render them
+                const existingChips = document.getElementById('lr-initial-chips');
+                if (existingChips || (chatLog.length <= 2 && chatLog.some(m => m.role === 'assistant'))) {
+                    renderQuickActions();
+                }
+            })
+            .catch(err => console.log("Config load failed (using defaults):", err));
+    }
 
     // --- Boot ---
+    if (BOOKING_URL && bookBtn) {
+        bookBtn.href = BOOKING_URL;
+    }
+    fetchConfig();
     _fetchSessionToken();
     loadChat();
 })();

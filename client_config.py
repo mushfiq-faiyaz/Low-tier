@@ -12,7 +12,6 @@ CLINIC_ADDRESS = "42 King Street, Manchester M2 4LQ"
 BOOKING_URL = "https://booking.brightsmile.co.uk"
 
 QUICK_ACTIONS = [
-    "Book Appointment",
     "Treatment Pricing",
     "Emergency Dentist",
     "Opening Hours"

@@ -54,7 +54,6 @@
     // --- Values from /config (with robust client defaults) ---
     let CLIENT_NAME = "Bright Smile Dental";
     let QUICK_ACTIONS = [
-        "Book Appointment",
         "Treatment Pricing",
         "Emergency Dentist",
         "Opening Hours"

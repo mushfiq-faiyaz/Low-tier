@@ -2,9 +2,14 @@
 // Endpoint: https://lite-rag.onrender.com/chat/stream
 
 (function () {
-    const API_URL     = window.location.origin + "/chat/stream";
-    const CONFIG_URL  = window.location.origin + "/config";
-    const SESSION_URL = window.location.origin + "/session";
+    const _isLocalStatic = window.location.protocol === "file:"
+        || !window.location.origin
+        || window.location.origin === "null"
+        || ((window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost") && window.location.port !== "8000");
+    const BASE_URL    = _isLocalStatic ? "http://127.0.0.1:8000" : window.location.origin;
+    const API_URL     = BASE_URL + "/chat/stream";
+    const CONFIG_URL  = BASE_URL + "/config";
+    const SESSION_URL = BASE_URL + "/session";
     let _authToken = null;
 
     async function _fetchSessionToken() {

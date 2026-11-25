@@ -38,7 +38,12 @@
 
     <script src="widget.js"></script>
     <script>
-        fetch("/config").then(r => r.json()).then(d => {
+        const _isLocalStatic = window.location.protocol === "file:"
+            || !window.location.origin
+            || window.location.origin === "null"
+            || ((window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost") && window.location.port !== "8000");
+        const _baseUrl = _isLocalStatic ? "http://127.0.0.1:8000" : "";
+        fetch(_baseUrl + "/config").then(r => r.json()).then(d => {
             if (d.client_name) document.getElementById("clinic-name").textContent = "Welcome to " + d.client_name;
         }).catch(() => {});
     </script>

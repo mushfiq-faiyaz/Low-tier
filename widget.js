@@ -228,9 +228,8 @@
         .lr-action-chip:hover { background: ${PRIMARY_COLOR}; color: white; }
 
         #lr-legal-container {
-            background: #ffffff; border-top: 1px solid ${BORDER_COLOR}; padding: 24px 20px 18px 20px; display: none;
-            flex-direction: column; justify-content: center; flex: 1;
-            overflow-y: auto; min-height: 0;
+            background: #ffffff; border-top: 1px solid ${BORDER_COLOR}; padding: 20px 20px 14px 20px; display: none;
+            flex-direction: column; overflow-y: auto; flex-shrink: 1; min-height: 0;
         }
         .lr-legal-title { font-size: 16px; font-weight: 600; margin-bottom: 10px; color: #111827; letter-spacing: -0.01em; }
         .lr-legal-badge {
@@ -784,7 +783,7 @@
         if (!hasSeenNotice) {
             input.disabled = true;
             sendBtn.disabled = true;
-            messages.style.display = "none";
+            messages.style.display = "flex";
             legalContainer.style.display = "flex";
             actionButtons.style.display = "none";
             inputArea.style.display = "none";

@@ -235,30 +235,37 @@
         .lr-action-chip:hover { background: ${PRIMARY_COLOR}; color: white; }
 
         #lr-legal-container {
-            background: white; border-top: 1px solid ${BORDER_COLOR}; padding: 16px; display: none;
+            background: white; border-top: 1px solid ${BORDER_COLOR}; padding: 28px 24px 20px 24px; display: none;
             overflow-y: auto; flex-shrink: 1; min-height: 0;
+            flex: 1; justify-content: center; align-items: center; flex-direction: column;
         }
-        .lr-legal-title { font-size: 15px; font-weight: 600; margin-bottom: 8px; color: #111827; }
-        .lr-legal-badge {
-            display: block; width: 100%; box-sizing: border-box;
-            background: #f3f4f6; color: #6b7280; border: 1px solid #e5e7eb;
-            padding: 6px 10px; border-radius: 7px;
-            font-size: 11.5px; font-weight: 500;
-            margin-bottom: 12px; text-align: left;
+        .lr-legal-title {
+            font-size: 15px; font-weight: 600; margin-bottom: 14px; color: #111827;
+            text-align: center;
         }
-        .lr-legal-text { font-size: 13px; color: #4b5563; margin-bottom: 14px; line-height: 1.5; }
+        .lr-legal-text {
+            font-size: 13.5px; color: #6b7280; margin-bottom: 24px; line-height: 1.65;
+            text-align: center; max-width: 280px; margin-left: auto; margin-right: auto;
+        }
         #lr-inline-agree-btn {
-            background: ${PRIMARY_COLOR}; color: white; border: none; padding: 12px;
-            border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; width: 100%;
+            background: ${PRIMARY_COLOR}; color: white; border: none; padding: 13px;
+            border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; width: 100%;
+            transition: filter 0.15s ease;
         }
+        #lr-inline-agree-btn:hover { filter: brightness(1.08); }
         .lr-legal-links {
-            margin-top: 6px; text-align: center; font-size: 12px;
+            margin-top: 8px; text-align: center; font-size: 12px;
         }
         .lr-privacy-link {
             display: inline-block; padding: 6px 10px;
-            color: #6b7280; text-decoration: underline;
+            color: #9ca3af; text-decoration: underline; font-size: 11.5px;
         }
-        .lr-privacy-link:hover { color: #374151; }
+        .lr-privacy-link:hover { color: #6b7280; }
+        .lr-powered-by {
+            display: block; text-align: center;
+            font-size: 10px; color: #d1d5db; margin-top: 2px;
+            letter-spacing: 0.01em;
+        }
 
         #lr-action-buttons {
             display: flex; gap: 8px; padding: 10px 12px 4px 12px;
@@ -293,17 +300,12 @@
         }
         #lr-send:disabled { opacity: 0.45; cursor: not-allowed; }
 
-        #lr-privacy-note {
-            text-align: center; font-size: 10.5px; color: #6b7280;
-            padding: 0 12px 6px 12px; background: #ffffff; line-height: 1.3;
-        }
-
         #lr-branding {
-            text-align: center; font-size: 10px; color: #6b7280;
-            padding: 8px 6px; background: #f9fafb;
+            text-align: center; font-size: 10.5px; color: #9ca3af;
+            padding: 8px 6px; background: #ffffff;
             border-top: 1px solid ${BORDER_COLOR}; line-height: 1.4;
+            letter-spacing: 0.01em;
         }
-        #lr-branding strong { color: #374151; font-weight: 600; }
 
         @media (max-width: 480px) {
             #lr-chat-window {
@@ -338,13 +340,13 @@
 
             <div id="lr-legal-container">
                 <div class="lr-legal-title">Before we start</div>
-                <div class="lr-legal-badge">Powered by RanFie</div>
                 <div class="lr-legal-text">
-                    This is an AI assistant. It can be wrong, so please check important details with the practice. It doesn't give medical or dental advice. In an emergency, call 999. Messages may be processed by AI services from other companies, including outside the UK. Please don't type personal or health details in chat.
+                    AI assistant, not medical advice. Please don't share personal or health details. Emergency? Call 999.
                 </div>
                 <button id="lr-inline-agree-btn">Start chat</button>
                 <div class="lr-legal-links">
                     <a id="lr-privacy-link" class="lr-privacy-link" href="${PRIVACY_POLICY_URL}" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+                    <span class="lr-powered-by">Powered by RanFie</span>
                 </div>
             </div>
 
@@ -357,10 +359,8 @@
                 <button id="lr-send" aria-label="Send">${iconSend}</button>
             </div>
 
-            <div id="lr-privacy-note" style="display:none;">Please don't type personal or health details in chat.</div>
-
             <div id="lr-branding">
-                AI assistant · Medical emergency? Call 999
+                AI assistant · Confirm prices with clinic · Emergency? 999
             </div>
         </div>
     `;
@@ -376,7 +376,6 @@
     const legalContainer = document.getElementById('lr-legal-container');
     const actionButtons = document.getElementById('lr-action-buttons');
     const inputArea = document.getElementById('lr-input-area');
-    const privacyNote = document.getElementById('lr-privacy-note');
     const bookBtn = document.getElementById('lr-book-btn');
 
     // --- Helpers ---
@@ -719,14 +718,12 @@
             legalContainer.style.display = "block";
             actionButtons.style.display = "none";
             inputArea.style.display = "none";
-            if (privacyNote) privacyNote.style.display = "none";
             return;
         }
 
         legalContainer.style.display = "none";
         actionButtons.style.display = "flex";
         inputArea.style.display = "flex";
-        if (privacyNote) privacyNote.style.display = "block";
         input.disabled = false;
         sendBtn.disabled = false;
 
@@ -742,7 +739,6 @@
         legalContainer.style.display = "none";
         actionButtons.style.display = "flex";
         inputArea.style.display = "flex";
-        if (privacyNote) privacyNote.style.display = "block";
         input.disabled = false;
         sendBtn.disabled = false;
 

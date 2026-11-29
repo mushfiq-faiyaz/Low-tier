@@ -155,13 +155,6 @@
             padding: 14px 16px; font-weight: 600; font-size: 15px;
             display: flex; justify-content: space-between; align-items: center;
         }
-        .lr-header-actions { display: flex; gap: 10px; align-items: center; }
-        #lr-close {
-            background: none; border: none; cursor: pointer; padding: 0;
-            display: flex; align-items: center; justify-content: center;
-            color: white; opacity: 0.9;
-        }
-        #lr-close:hover { opacity: 1; }
 
         #lr-messages {
             flex: 1; min-height: 0; 
@@ -329,9 +322,6 @@
         <div id="lr-chat-window">
             <div id="lr-header">
                 <span id="lr-client-name-display">${CLIENT_NAME}</span>
-                <div class="lr-header-actions">
-                    <button id="lr-close" aria-label="Close">${iconClose}</button>
-                </div>
             </div>
 
             <div id="lr-messages"></div>
@@ -367,7 +357,6 @@
     // --- Element refs ---
     const btn = document.getElementById('lr-chat-btn');
     const win = document.getElementById('lr-chat-window');
-    const closeBtn = document.getElementById('lr-close');
     const input = document.getElementById('lr-input');
     const sendBtn = document.getElementById('lr-send');
     const messages = document.getElementById('lr-messages');
@@ -539,21 +528,103 @@
         chatLog.push({ role: 'assistant', content: botText, time: tBot });
     }
 
+    // --- History & overlay stack (mobile Back button support) ---
+    const WIDGET_STATE_KEY = "__lrWidgetLayer";
+    const WIDGET_ID_KEY = "__lrWidgetEntryId";
+    const WIDGET_SESSION_ID = Math.random().toString(36).slice(2);
+    let nextHistoryEntryId = 1;
+    const layerStack = [];
+
+    function isPlainObject(val) {
+        return val !== null && typeof val === "object" && !Array.isArray(val);
+    }
+
+    function pushLayerHistory(type, closeFn) {
+        const entryId = `${WIDGET_SESSION_ID}:${nextHistoryEntryId++}`;
+        layerStack.push({ id: entryId, type, close: closeFn });
+
+        const baseState = isPlainObject(window.history.state) ? window.history.state : {};
+        const hasStaleEntry = typeof baseState[WIDGET_ID_KEY] === "string"
+            && !baseState[WIDGET_ID_KEY].startsWith(WIDGET_SESSION_ID + ":")
+            && layerStack.length === 1;
+
+        const nextState = Object.assign({}, baseState, {
+            [WIDGET_STATE_KEY]: type,
+            [WIDGET_ID_KEY]: entryId
+        });
+
+        try {
+            if (hasStaleEntry) {
+                window.history.replaceState(nextState, "");
+            } else {
+                window.history.pushState(nextState, "");
+            }
+        } catch (e) {
+            // Ignore if History API is restricted
+        }
+        return entryId;
+    }
+
+    function popLayersFromUI(count) {
+        if (count <= 0) return;
+        const currentId = isPlainObject(window.history.state) ? window.history.state[WIDGET_ID_KEY] : null;
+        if (typeof currentId === "string" && currentId.startsWith(WIDGET_SESSION_ID + ":")) {
+            try {
+                window.history.go(-count);
+            } catch (e) {
+                // Ignore if History API is restricted
+            }
+        }
+    }
+
+    window.addEventListener("popstate", (e) => {
+        if (layerStack.length === 0) return;
+
+        const currentStateId = isPlainObject(e.state) ? e.state[WIDGET_ID_KEY] : null;
+        const topLayer = layerStack[layerStack.length - 1];
+
+        if (currentStateId !== topLayer.id) {
+            layerStack.pop();
+            topLayer.close({ fromPopState: true });
+        }
+    });
+
     // --- Chat open/close ---
     function openChat() {
+        if (isOpen) return;
         isOpen = true;
         win.classList.add('lr-open');
         btn.innerHTML = iconClose;
+        pushLayerHistory('chat', closeChat);
     }
-    function closeChat() {
+    function closeChat(opts) {
+        if (!isOpen) return;
+        const fromPopState = Boolean(opts && opts.fromPopState);
+        let poppedCount = 0;
+
+        if (!fromPopState) {
+            while (layerStack.length > 0) {
+                const layer = layerStack.pop();
+                poppedCount++;
+                if (layer.type !== 'chat') {
+                    layer.close({ fromPopState: true });
+                } else {
+                    break;
+                }
+            }
+        }
+
         isOpen = false;
         win.classList.remove('lr-open');
         btn.innerHTML = iconChat;
         if (document.activeElement === input) input.blur();
+
+        if (!fromPopState) {
+            popLayersFromUI(poppedCount);
+        }
     }
 
     btn.onclick = (e) => { e.stopPropagation(); isOpen ? closeChat() : openChat(); };
-    closeBtn.onclick = closeChat;
     document.addEventListener('click', (e) => {
         if (isOpen && !win.contains(e.target) && !btn.contains(e.target)) closeChat();
     });

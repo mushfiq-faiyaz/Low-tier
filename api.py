@@ -1,11 +1,12 @@
 from fastapi import FastAPI, HTTPException, Header, Request
-from fastapi.responses import FileResponse, StreamingResponse, HTMLResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, StreamingResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
-from slowapi import Limiter, _rate_limit_exceeded_handler
-
+from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from contextlib import asynccontextmanager
+from urllib.parse import urlparse
 from rag_engine import (
     ask_bot, stream_bot, warm_up as warm_up_rag,
     is_ready as is_rag_ready, wait_until_ready as wait_rag_ready,
@@ -21,7 +22,7 @@ from dotenv import load_dotenv
 
 from client_config import (
     CLIENT_NAME, QUICK_ACTIONS, WELCOME_MESSAGE, INSTANT_ANSWERS,
-    BOOKING_URL, CLINIC_PHONE,
+    BOOKING_URL, CLINIC_PHONE, PRIVACY_POLICY_URL,
 )
 
 load_dotenv()
@@ -31,9 +32,41 @@ load_dotenv()
 # The widget uses short-lived session tokens issued by POST /session.
 AUTH_TOKEN = os.getenv("AUTH_TOKEN", "")
 
-# --- CORS ---
+# --- CORS & Origin Allowlist ---
+def _normalize_origin(origin: str) -> str:
+    return origin.strip().rstrip("/").lower()
+
+
 _raw_origins = os.getenv("ALLOWED_ORIGINS", "")
-ALLOWED_ORIGINS = [o.strip() for o in _raw_origins.split(",") if o.strip()]
+ALLOWED_ORIGINS = [_normalize_origin(o) for o in _raw_origins.split(",") if o.strip()]
+
+# Never fall back to wildcard "*". If ALLOWED_ORIGINS is empty, only local dev origins are allowed.
+_DEV_ORIGINS = ["http://127.0.0.1:8000", "http://localhost:8000"]
+EFFECTIVE_ORIGINS = ALLOWED_ORIGINS if ALLOWED_ORIGINS else _DEV_ORIGINS
+
+
+def _verify_origin(request: Request, token: str = ""):
+    """Ensure browser requests come from an approved website or same-origin demo."""
+    if AUTH_TOKEN and token == AUTH_TOKEN:
+        return
+
+    raw_origin = request.headers.get("origin")
+    if not raw_origin:
+        referer = request.headers.get("referer")
+        if referer:
+            parsed = urlparse(referer)
+            if parsed.scheme and parsed.netloc:
+                raw_origin = f"{parsed.scheme}://{parsed.netloc}"
+
+    if not raw_origin:
+        return
+
+    origin = _normalize_origin(raw_origin)
+    host = request.headers.get("host", "").strip().lower()
+    same_origin = host and origin in (f"https://{host}", f"http://{host}")
+
+    if not same_origin and origin not in EFFECTIVE_ORIGINS:
+        raise HTTPException(status_code=403, detail="This website is not authorised to use this chat.")
 
 # --- Session management ---
 _sessions = {}       # token -> {"ip": str, "created_at": float}
@@ -123,23 +156,41 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan)
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-if ALLOWED_ORIGINS:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=ALLOWED_ORIGINS,
-        allow_methods=["GET", "POST", "HEAD"],
-        allow_headers=["Content-Type", "X-Auth-Token"],
+FRIENDLY_ERROR_MSG = "Sorry, something went wrong. Please try again in a moment or contact the clinic directly."
+
+
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
+    return JSONResponse(
+        status_code=429,
+        content={"detail": "You're sending messages a bit too fast. Please wait a moment and try again."},
     )
-else:
-    # Local development fallback — allow everything
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_methods=["*"],
-        allow_headers=["*"],
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    return JSONResponse(
+        status_code=400,
+        content={"detail": "Please enter a valid message and try again."},
     )
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    print(f"⚠️ Unhandled server error: {exc}")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": FRIENDLY_ERROR_MSG},
+    )
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=EFFECTIVE_ORIGINS,
+    allow_methods=["GET", "POST", "HEAD"],
+    allow_headers=["Content-Type", "X-Auth-Token"],
+)
 
 
 @app.api_route("/", methods=["GET", "HEAD"])
@@ -153,7 +204,8 @@ def serve_widget():
 
 
 @app.get("/config")
-def get_config():
+def get_config(request: Request):
+    _verify_origin(request)
     return {
         "client_name": CLIENT_NAME,
         "quick_actions": QUICK_ACTIONS,
@@ -161,6 +213,7 @@ def get_config():
         "instant_answers": INSTANT_ANSWERS,
         "booking_url": BOOKING_URL,
         "clinic_phone": CLINIC_PHONE,
+        "privacy_policy_url": PRIVACY_POLICY_URL,
     }
 
 
@@ -168,6 +221,7 @@ def get_config():
 @limiter.limit("10/minute")
 def create_session(request: Request):
     """Issue a short-lived session token for the chat widget."""
+    _verify_origin(request)
     ip = _get_real_ip(request)
     with _session_lock:
         _cleanup_sessions()
@@ -248,6 +302,7 @@ def health(request: Request):
 @app.post("/chat")
 @limiter.limit("10/minute")
 def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
+    _verify_origin(request, x_auth_token or "")
     _validate_token(x_auth_token, request)
     if not is_app_ready():
         wait_until_ready(timeout=60.0)
@@ -265,46 +320,53 @@ def chat(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
         result["answer"] = answer
         return result
     except Exception as e:
-        return {"answer": "Sorry, an error occurred.", "sources": [], "error": str(e)}
+        print(f"⚠️ Chat error: {e}")
+        return {"answer": FRIENDLY_ERROR_MSG, "sources": []}
 
 
 @app.post("/chat/stream")
 @limiter.limit("10/minute")
 def chat_stream(request: Request, req: ChatRequest, x_auth_token: str = Header(None)):
+    _verify_origin(request, x_auth_token or "")
     _validate_token(x_auth_token, request)
 
     def event_generator():
-        # If still getting ready in background, inform client right away
-        if not is_app_ready():
-            yield f"data: {json.dumps({'type': 'status', 'data': 'Getting ready, one moment...'})}\n\n"
-            ready_in_time = wait_until_ready(timeout=60.0)
-            if not ready_in_time:
-                fallback = {"type": "token", "data": "The system took too long getting ready. Please try asking again in a moment."}
-                yield f"data: {json.dumps(fallback)}\n\n"
-                return
-
         has_sent_text = False
+        try:
+            # If still getting ready in background, inform client right away
+            if not is_app_ready():
+                yield f"data: {json.dumps({'type': 'status', 'data': 'Getting ready, one moment...'})}\n\n"
+                ready_in_time = wait_until_ready(timeout=60.0)
+                if not ready_in_time:
+                    fallback = {"type": "token", "data": "The assistant is taking a little longer to get ready. Please try asking again in a moment."}
+                    yield f"data: {json.dumps(fallback)}\n\n"
+                    return
 
-        for event in stream_bot(req.message):
-            if event["type"] == "sources":
-                if event["data"] and len(event["data"]) > 2:
-                    event["data"] = event["data"][:2]
-            elif event["type"] == "token":
-                if "[Source Website:" in event["data"]:
-                    event["data"] = event["data"].split("[Source Website:")[0]
-                if "[Source Document:" in event["data"]:
-                    event["data"] = event["data"].split("[Source Document:")[0]
+            for event in stream_bot(req.message):
+                if event["type"] == "sources":
+                    if event["data"] and len(event["data"]) > 2:
+                        event["data"] = event["data"][:2]
+                elif event["type"] == "token":
+                    if "[Source Website:" in event["data"]:
+                        event["data"] = event["data"].split("[Source Website:")[0]
+                    if "[Source Document:" in event["data"]:
+                        event["data"] = event["data"].split("[Source Document:")[0]
 
-                if event["data"] == "":
-                    continue
+                    if event["data"] == "":
+                        continue
 
-                has_sent_text = True
+                    has_sent_text = True
 
-            yield f"data: {json.dumps(event)}\n\n"
+                yield f"data: {json.dumps(event)}\n\n"
 
-        if not has_sent_text:
-            fallback = {"type": "token", "data": "I don't have that information. Please contact the clinic directly."}
-            yield f"data: {json.dumps(fallback)}\n\n"
+            if not has_sent_text:
+                fallback = {"type": "token", "data": "I don't have that information. Please contact the clinic directly."}
+                yield f"data: {json.dumps(fallback)}\n\n"
+        except Exception as e:
+            print(f"⚠️ Stream error: {e}")
+            if not has_sent_text:
+                fallback = {"type": "token", "data": FRIENDLY_ERROR_MSG}
+                yield f"data: {json.dumps(fallback)}\n\n"
 
     return StreamingResponse(
         event_generator(),

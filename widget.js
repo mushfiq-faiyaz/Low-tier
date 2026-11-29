@@ -65,6 +65,8 @@
     ];
     let WELCOME_MESSAGE = "Hi! How can I help you today?";
     let BOOKING_URL = "https://booking.brightsmile.co.uk";
+    let PRIVACY_POLICY_URL = "https://ragbyranfie.vercel.app/privacy";
+    const NOTICE_STORAGE_KEY = "ranfie_notice_seen_v2";
     let CLINIC_PHONE = "0161 234 5678";
     let CLINIC_EMAIL = "hello@brightsmile.co.uk";
     let CLINIC_ADDRESS = "42 King Street, Manchester M2 4LQ";
@@ -248,6 +250,13 @@
             background: ${PRIMARY_COLOR}; color: white; border: none; padding: 12px;
             border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; width: 100%;
         }
+        .lr-legal-links {
+            margin-top: 10px; text-align: center; font-size: 12px;
+        }
+        .lr-privacy-link {
+            color: #6b7280; text-decoration: underline;
+        }
+        .lr-privacy-link:hover { color: #374151; }
 
         #lr-action-buttons {
             display: flex; gap: 8px; padding: 10px 12px 4px 12px;
@@ -262,7 +271,7 @@
         .lr-action-btn:hover { filter: brightness(0.95); }
 
         #lr-input-area {
-            padding: 8px 12px 10px 12px; background: white;
+            padding: 8px 12px 4px 12px; background: white;
             display: flex; align-items: center; gap: 8px;
         }
         #lr-input {
@@ -281,6 +290,11 @@
             flex-shrink: 0;
         }
         #lr-send:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        #lr-privacy-note {
+            text-align: center; font-size: 10.5px; color: #6b7280;
+            padding: 0 12px 6px 12px; background: #ffffff; line-height: 1.3;
+        }
 
         #lr-branding {
             text-align: center; font-size: 10px; color: #6b7280;
@@ -320,9 +334,12 @@
                 <div class="lr-legal-title">Before we start</div>
                 <div class="lr-legal-badge">Powered by RanFie</div>
                 <div class="lr-legal-text">
-                    This is an AI assistant, not medical advice. Answers may be incomplete, so please confirm important information with the clinic directly. <strong>In an emergency, call 999.</strong>
+                    This is an AI assistant. It can be wrong, so please check important details with the practice. It doesn't give medical or dental advice. In an emergency, call 999. Messages may be processed by AI services from other companies, including outside the UK. Please don't type personal or health details in chat.
                 </div>
-                <button id="lr-inline-agree-btn">I Agree</button>
+                <button id="lr-inline-agree-btn">Start chat</button>
+                <div class="lr-legal-links">
+                    <a id="lr-privacy-link" class="lr-privacy-link" href="${PRIVACY_POLICY_URL}" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+                </div>
             </div>
 
             <div id="lr-action-buttons" style="display:none;">
@@ -333,6 +350,8 @@
                 <input type="text" id="lr-input" placeholder="Type your message..." autocomplete="off" />
                 <button id="lr-send" aria-label="Send">${iconSend}</button>
             </div>
+
+            <div id="lr-privacy-note">Please don't type personal or health details in chat.</div>
 
             <div id="lr-branding">
                 AI assistant · Medical emergency? Call 999
@@ -351,6 +370,7 @@
     const legalContainer = document.getElementById('lr-legal-container');
     const actionButtons = document.getElementById('lr-action-buttons');
     const inputArea = document.getElementById('lr-input-area');
+    const privacyNote = document.getElementById('lr-privacy-note');
     const bookBtn = document.getElementById('lr-book-btn');
 
     // --- Helpers ---
@@ -601,7 +621,15 @@
                 body: JSON.stringify({ message: text })
             });
 
-            if (!res.ok) throw new Error("HTTP " + res.status);
+            if (!res.ok) {
+                if (res.status === 429) {
+                    throw new Error("RATE_LIMIT");
+                }
+                if (res.status === 403) {
+                    throw new Error("NOT_ALLOWED");
+                }
+                throw new Error("REQUEST_FAILED");
+            }
 
             const reader = res.body.getReader();
             const decoder = new TextDecoder("utf-8");
@@ -659,8 +687,13 @@
             messages.scrollTop = prevScrollPos;
 
         } catch (error) {
-            console.error("Chat stream error:", error);
-            botDiv.innerHTML = '<div class="lr-msg-text" style="color:#6b7280;">Getting ready, one moment... Please try asking again shortly.</div>';
+            let friendlyMsg = "Sorry, something went wrong. Please try again in a moment or contact the clinic directly.";
+            if (error && error.message === "RATE_LIMIT") {
+                friendlyMsg = "You're sending messages a bit too fast. Please wait a moment and try again.";
+            } else if (error && error.message === "NOT_ALLOWED") {
+                friendlyMsg = "This chat is not available on this website.";
+            }
+            botDiv.innerHTML = `<div class="lr-msg-text" style="color:#6b7280;">${friendlyMsg}</div>`;
         } finally {
             clearTimeout(readyTimer);
             input.disabled = false;
@@ -672,50 +705,43 @@
     // --- Load chat on start ---
     function loadChat() {
         messages.innerHTML = "";
-        const isAgreed = localStorage.getItem("ranfie_agreed") === "true";
+        const hasSeenNotice = localStorage.getItem(NOTICE_STORAGE_KEY) === "true";
 
-        if (!isAgreed) {
+        if (!hasSeenNotice) {
             input.disabled = true;
             sendBtn.disabled = true;
             legalContainer.style.display = "block";
             actionButtons.style.display = "none";
             inputArea.style.display = "none";
+            if (privacyNote) privacyNote.style.display = "none";
             return;
         }
 
         legalContainer.style.display = "none";
         actionButtons.style.display = "flex";
         inputArea.style.display = "flex";
+        if (privacyNote) privacyNote.style.display = "block";
         input.disabled = false;
         sendBtn.disabled = false;
 
         chatLog = [];
-        const t = getTime();
-        const dateStr = new Date().toLocaleDateString('en-GB');
-        const systemMsg = `You agreed to the Terms of Service on ${dateStr}.`;
-        chatLog.push({ role: 'system', content: systemMsg, time: t });
-        renderMessage('system', systemMsg, t);
         setTimeout(renderGreeting, 250);
         checkLimits();
     }
 
-    // --- Agree handler ---
+    // --- Start chat handler ---
     document.getElementById('lr-inline-agree-btn').onclick = () => {
-        localStorage.setItem("ranfie_agreed", "true");
+        localStorage.setItem(NOTICE_STORAGE_KEY, "true");
 
         legalContainer.style.display = "none";
         actionButtons.style.display = "flex";
         inputArea.style.display = "flex";
+        if (privacyNote) privacyNote.style.display = "block";
         input.disabled = false;
         sendBtn.disabled = false;
 
-        const t = getTime();
-        const dateStr = new Date().toLocaleDateString('en-GB');
-        const systemMsg = `You agreed to the Terms of Service on ${dateStr}.`;
-
         messages.innerHTML = "";
-        chatLog = [{ role: 'system', content: systemMsg, time: t }];
-        renderMessage('system', systemMsg, t);
+        chatLog = [];
         setTimeout(renderGreeting, 250);
         checkLimits();
     };
@@ -724,7 +750,15 @@
     function fetchConfig() {
         fetch(CONFIG_URL)
             .then(res => {
-                if (!res.ok) throw new Error("HTTP " + res.status);
+                if (!res.ok) {
+                if (res.status === 429) {
+                    throw new Error("RATE_LIMIT");
+                }
+                if (res.status === 403) {
+                    throw new Error("NOT_ALLOWED");
+                }
+                throw new Error("REQUEST_FAILED");
+            }
                 return res.json();
             })
             .then(data => {
@@ -750,6 +784,12 @@
                     bookBtn.style.display = 'none';
                 }
                 if (data.clinic_phone) CLINIC_PHONE = data.clinic_phone;
+                if (data.privacy_policy_url) {
+                    PRIVACY_POLICY_URL = data.privacy_policy_url;
+                    document.querySelectorAll('.lr-privacy-link').forEach(link => {
+                        link.href = PRIVACY_POLICY_URL;
+                    });
+                }
 
                 // If greeting is already showing and user hasn't clicked chips yet, refresh or render them
                 const existingChips = document.getElementById('lr-initial-chips');

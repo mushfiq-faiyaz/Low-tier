@@ -236,6 +236,7 @@
 
         #lr-legal-container {
             background: white; border-top: 1px solid ${BORDER_COLOR}; padding: 16px; display: none;
+            overflow-y: auto; flex-shrink: 1; min-height: 0;
         }
         .lr-legal-title { font-size: 15px; font-weight: 600; margin-bottom: 8px; color: #111827; }
         .lr-legal-badge {
@@ -251,9 +252,10 @@
             border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; width: 100%;
         }
         .lr-legal-links {
-            margin-top: 10px; text-align: center; font-size: 12px;
+            margin-top: 6px; text-align: center; font-size: 12px;
         }
         .lr-privacy-link {
+            display: inline-block; padding: 6px 10px;
             color: #6b7280; text-decoration: underline;
         }
         .lr-privacy-link:hover { color: #374151; }
@@ -311,6 +313,10 @@
             #lr-chat-btn { width: 48px; height: 48px; bottom: 14px; right: 14px; }
             .lr-msg { max-width: 88%; }
             #lr-input { font-size: 16px; }
+            #lr-legal-container { padding: 14px; }
+            .lr-legal-badge { margin-bottom: 10px; }
+            .lr-legal-text { font-size: 12.5px; line-height: 1.45; margin-bottom: 12px; }
+            #lr-inline-agree-btn { padding: 11px; }
         }
     `;
     document.head.appendChild(style);
@@ -351,7 +357,7 @@
                 <button id="lr-send" aria-label="Send">${iconSend}</button>
             </div>
 
-            <div id="lr-privacy-note">Please don't type personal or health details in chat.</div>
+            <div id="lr-privacy-note" style="display:none;">Please don't type personal or health details in chat.</div>
 
             <div id="lr-branding">
                 AI assistant · Medical emergency? Call 999

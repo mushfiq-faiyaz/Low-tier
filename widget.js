@@ -235,37 +235,34 @@
         .lr-action-chip:hover { background: ${PRIMARY_COLOR}; color: white; }
 
         #lr-legal-container {
-            background: white; border-top: 1px solid ${BORDER_COLOR}; padding: 28px 24px 20px 24px; display: none;
-            overflow-y: auto; flex-shrink: 1; min-height: 0;
-            flex: 1; justify-content: center; align-items: center; flex-direction: column;
+            background: #ffffff; border-top: 1px solid ${BORDER_COLOR}; padding: 24px 20px 18px 20px; display: none;
+            flex-direction: column; justify-content: center; flex: 1;
+            overflow-y: auto; min-height: 0;
         }
-        .lr-legal-title {
-            font-size: 15px; font-weight: 600; margin-bottom: 14px; color: #111827;
-            text-align: center;
+        .lr-legal-title { font-size: 16px; font-weight: 600; margin-bottom: 10px; color: #111827; letter-spacing: -0.01em; }
+        .lr-legal-badge {
+            display: block; width: 100%; box-sizing: border-box;
+            background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0;
+            padding: 6px 10px; border-radius: 8px;
+            font-size: 11.5px; font-weight: 500;
+            margin-bottom: 14px; text-align: left;
         }
-        .lr-legal-text {
-            font-size: 13.5px; color: #6b7280; margin-bottom: 24px; line-height: 1.65;
-            text-align: center; max-width: 280px; margin-left: auto; margin-right: auto;
-        }
+        .lr-legal-text { font-size: 13.5px; color: #4b5563; margin-bottom: 20px; line-height: 1.55; }
         #lr-inline-agree-btn {
-            background: ${PRIMARY_COLOR}; color: white; border: none; padding: 13px;
+            background: ${PRIMARY_COLOR}; color: white; border: none; padding: 12px 16px;
             border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; width: 100%;
             transition: filter 0.15s ease;
         }
         #lr-inline-agree-btn:hover { filter: brightness(1.08); }
         .lr-legal-links {
-            margin-top: 8px; text-align: center; font-size: 12px;
+            margin-top: 10px; text-align: center; font-size: 12px;
         }
         .lr-privacy-link {
             display: inline-block; padding: 6px 10px;
-            color: #9ca3af; text-decoration: underline; font-size: 11.5px;
+            color: #6b7280; text-decoration: underline; text-underline-offset: 2px;
+            transition: color 0.15s ease;
         }
-        .lr-privacy-link:hover { color: #6b7280; }
-        .lr-powered-by {
-            display: block; text-align: center;
-            font-size: 10px; color: #d1d5db; margin-top: 2px;
-            letter-spacing: 0.01em;
-        }
+        .lr-privacy-link:hover { color: #374151; }
 
         #lr-action-buttons {
             display: flex; gap: 8px; padding: 10px 12px 4px 12px;
@@ -280,7 +277,7 @@
         .lr-action-btn:hover { filter: brightness(0.95); }
 
         #lr-input-area {
-            padding: 8px 12px 4px 12px; background: white;
+            padding: 8px 12px 10px 12px; background: white;
             display: flex; align-items: center; gap: 8px;
         }
         #lr-input {
@@ -301,11 +298,12 @@
         #lr-send:disabled { opacity: 0.45; cursor: not-allowed; }
 
         #lr-branding {
-            text-align: center; font-size: 10.5px; color: #9ca3af;
-            padding: 8px 6px; background: #ffffff;
+            text-align: center; font-size: 10.5px; color: #6b7280;
+            padding: 9px 10px; background: #f9fafb;
             border-top: 1px solid ${BORDER_COLOR}; line-height: 1.4;
             letter-spacing: 0.01em;
         }
+        #lr-branding strong { color: #374151; font-weight: 600; }
 
         @media (max-width: 480px) {
             #lr-chat-window {
@@ -340,13 +338,13 @@
 
             <div id="lr-legal-container">
                 <div class="lr-legal-title">Before we start</div>
+                <div class="lr-legal-badge">Powered by RanFie</div>
                 <div class="lr-legal-text">
                     AI assistant, not medical advice. Please don't share personal or health details. Emergency? Call 999.
                 </div>
                 <button id="lr-inline-agree-btn">Start chat</button>
                 <div class="lr-legal-links">
                     <a id="lr-privacy-link" class="lr-privacy-link" href="${PRIVACY_POLICY_URL}" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
-                    <span class="lr-powered-by">Powered by RanFie</span>
                 </div>
             </div>
 
@@ -715,12 +713,14 @@
         if (!hasSeenNotice) {
             input.disabled = true;
             sendBtn.disabled = true;
-            legalContainer.style.display = "block";
+            messages.style.display = "none";
+            legalContainer.style.display = "flex";
             actionButtons.style.display = "none";
             inputArea.style.display = "none";
             return;
         }
 
+        messages.style.display = "flex";
         legalContainer.style.display = "none";
         actionButtons.style.display = "flex";
         inputArea.style.display = "flex";
@@ -736,6 +736,7 @@
     document.getElementById('lr-inline-agree-btn').onclick = () => {
         localStorage.setItem(NOTICE_STORAGE_KEY, "true");
 
+        messages.style.display = "flex";
         legalContainer.style.display = "none";
         actionButtons.style.display = "flex";
         inputArea.style.display = "flex";

@@ -679,14 +679,6 @@
         const botDiv = botRow.querySelector('.lr-msg');
         let accumulatedText = "";
 
-        // If response takes longer than 1.5s before first token/status, show friendly indicator
-        let readyTimer = setTimeout(() => {
-            if (!accumulatedText) {
-                botDiv.innerHTML = `<div class="lr-msg-text" style="color:#6b7280; font-style:italic; margin-bottom:6px;">Getting ready, one moment...</div><div class="lr-typing-indicator"><span></span><span></span><span></span></div>`;
-                scrollToBottom();
-            }
-        }, 1500);
-
         try {
             const res = await _authedFetch(API_URL, {
                 method: 'POST',
@@ -724,17 +716,9 @@
                     let event;
                     try { event = JSON.parse(dataString); } catch (err) { continue; }
 
-                    if (event.type === "sources") continue;
-
-                    if (event.type === "status") {
-                        clearTimeout(readyTimer);
-                        botDiv.innerHTML = `<div class="lr-msg-text" style="color:#6b7280; font-style:italic; margin-bottom:6px;">${formatText(event.data)}</div><div class="lr-typing-indicator"><span></span><span></span><span></span></div>`;
-                        scrollToBottom();
-                        continue;
-                    }
+                    if (event.type === "sources" || event.type === "status") continue;
 
                     if (event.type === "token") {
-                        clearTimeout(readyTimer);
                         accumulatedText += event.data;
                     }
                 }
@@ -768,7 +752,6 @@
             }
             botDiv.innerHTML = `<div class="lr-msg-text" style="color:#6b7280;">${friendlyMsg}</div>`;
         } finally {
-            clearTimeout(readyTimer);
             input.disabled = false;
             sendBtn.disabled = false;
             checkLimits();

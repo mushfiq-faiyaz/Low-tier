@@ -333,9 +333,8 @@ def chat_stream(request: Request, req: ChatRequest, x_auth_token: str = Header(N
     def event_generator():
         has_sent_text = False
         try:
-            # If still getting ready in background, inform client right away
+            # If still getting ready in background, wait for initialization before streaming
             if not is_app_ready():
-                yield f"data: {json.dumps({'type': 'status', 'data': 'Getting ready, one moment...'})}\n\n"
                 ready_in_time = wait_until_ready(timeout=60.0)
                 if not ready_in_time:
                     fallback = {"type": "token", "data": "The assistant is taking a little longer to get ready. Please try asking again in a moment."}

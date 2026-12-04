@@ -14,6 +14,7 @@ load_dotenv()
 DB_DIR = "chroma_db"
 COLLECTION_NAME = "client_knowledge"
 FALLBACK_MSG = f"I don't have that information. Please contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."
+AI_UNAVAILABLE_MSG = f"Sorry, I'm having trouble connecting right now. Please contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."
 
 # --- IN-MEMORY CACHE (wipes on deploy, saves API cost during runtime) ---
 _response_cache = {}
@@ -273,7 +274,7 @@ def ask_bot(question: str):
     try:
         answer = call_llm(messages)
     except Exception:
-        return {"answer": FALLBACK_MSG, "sources": []}
+        return {"answer": AI_UNAVAILABLE_MSG, "sources": []}
 
     if not answer or len(answer.strip()) < 5 or "don't have that information" in answer.lower():
         return {"answer": FALLBACK_MSG, "sources": []}
@@ -335,7 +336,7 @@ def stream_bot(question: str):
                     "sources": sources,
                 }
         except Exception:
-            yield {"type": "token", "data": FALLBACK_MSG}
+            yield {"type": "token", "data": AI_UNAVAILABLE_MSG}
 
     except Exception:
-        yield {"type": "token", "data": FALLBACK_MSG}
+        yield {"type": "token", "data": AI_UNAVAILABLE_MSG}

@@ -725,7 +725,7 @@
             }
 
             const finalText = accumulatedText.trim() === ""
-                ? "I don't have that information. Please contact the clinic directly."
+                ? `I don't have that information. Please contact the clinic directly at ${CLINIC_PHONE} or email ${CLINIC_EMAIL}.`
                 : accumulatedText;
 
             const tBot = getTime();
@@ -744,7 +744,7 @@
             messages.scrollTop = prevScrollPos;
 
         } catch (error) {
-            let friendlyMsg = "Sorry, something went wrong. Please try again in a moment or contact the clinic directly.";
+            let friendlyMsg = `Sorry, something went wrong. Please try again in a moment or contact the clinic directly at ${CLINIC_PHONE} or email ${CLINIC_EMAIL}.`;
             if (error && error.message === "RATE_LIMIT") {
                 friendlyMsg = "You're sending messages a bit too fast. Please wait a moment and try again.";
             } else if (error && error.message === "NOT_ALLOWED") {
@@ -840,6 +840,7 @@
                     bookBtn.style.display = 'none';
                 }
                 if (data.clinic_phone) CLINIC_PHONE = data.clinic_phone;
+                if (data.clinic_email) CLINIC_EMAIL = data.clinic_email;
                 if (data.privacy_policy_url) {
                     PRIVACY_POLICY_URL = data.privacy_policy_url;
                     document.querySelectorAll('.lr-privacy-link').forEach(link => {

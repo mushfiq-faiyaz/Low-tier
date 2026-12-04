@@ -22,7 +22,7 @@ from dotenv import load_dotenv
 
 from client_config import (
     CLIENT_NAME, QUICK_ACTIONS, WELCOME_MESSAGE, INSTANT_ANSWERS,
-    BOOKING_URL, CLINIC_PHONE, PRIVACY_POLICY_URL,
+    BOOKING_URL, CLINIC_PHONE, CLINIC_EMAIL, PRIVACY_POLICY_URL,
 )
 
 load_dotenv()
@@ -157,7 +157,7 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan)
 app.state.limiter = limiter
 
-FRIENDLY_ERROR_MSG = "Sorry, something went wrong. Please try again in a moment or contact the clinic directly."
+FRIENDLY_ERROR_MSG = f"Sorry, something went wrong. Please try again in a moment or contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."
 
 
 @app.exception_handler(RateLimitExceeded)
@@ -213,6 +213,7 @@ def get_config(request: Request):
         "instant_answers": INSTANT_ANSWERS,
         "booking_url": BOOKING_URL,
         "clinic_phone": CLINIC_PHONE,
+        "clinic_email": CLINIC_EMAIL,
         "privacy_policy_url": PRIVACY_POLICY_URL,
     }
 
@@ -359,7 +360,7 @@ def chat_stream(request: Request, req: ChatRequest, x_auth_token: str = Header(N
                 yield f"data: {json.dumps(event)}\n\n"
 
             if not has_sent_text:
-                fallback = {"type": "token", "data": "I don't have that information. Please contact the clinic directly."}
+                fallback = {"type": "token", "data": f"I don't have that information. Please contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."}
                 yield f"data: {json.dumps(fallback)}\n\n"
         except Exception as e:
             print(f"⚠️ Stream error: {e}")

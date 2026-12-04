@@ -9,11 +9,17 @@ services:
     envVars:
       - key: AUTH_TOKEN
         sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
       - key: GROQ_API_KEY
         sync: false
       - key: COHERE_API_KEY
         sync: false
-      - key: OPENROUTER_API_KEY
+      - key: OPENROUTER_MODEL
+        sync: false
+      - key: GROQ_MODEL
+        sync: false
+      - key: COHERE_MODEL
         sync: false
       - key: ALLOWED_ORIGINS
         sync: false

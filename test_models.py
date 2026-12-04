@@ -1,7 +1,7 @@
 import os
 from openai import OpenAI
 from dotenv import load_dotenv
-from llm_client import PROVIDERS, FALLBACK_CHAIN
+from llm_client import PROVIDERS, FALLBACK_CHAIN, get_model
 
 load_dotenv()
 
@@ -16,11 +16,12 @@ for provider_name in FALLBACK_CHAIN:
         print(f"❌ {provider_name.upper()}: FAILED - No API Key found in .env")
         continue
 
+    model_name = get_model(provider_name)
     try:
-        print(f"⏳ Testing {provider_name} ({config['default_model']})...")
+        print(f"⏳ Testing {provider_name} ({model_name})...")
         client = OpenAI(base_url=config["base_url"], api_key=api_key, timeout=15.0)
         response = client.chat.completions.create(
-            model=config["default_model"],
+            model=model_name,
             messages=[{"role": "user", "content": "Reply with exactly one word: OK"}],
             temperature=0,
             max_tokens=50

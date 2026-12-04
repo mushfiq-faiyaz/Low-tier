@@ -65,7 +65,7 @@
     ];
     let WELCOME_MESSAGE = "Hi! How can I help you today?";
     let BOOKING_URL = "https://booking.brightsmile.co.uk";
-    let PRIVACY_POLICY_URL = "https://ragbyranfie.vercel.app/privacy";
+    let PRIVACY_POLICY_URL = "https://ranfie.com/privacy";
     const NOTICE_STORAGE_KEY = "ranfie_notice_seen_v2";
     let CLINIC_PHONE = "0161 234 5678";
     let CLINIC_EMAIL = "hello@brightsmile.co.uk";

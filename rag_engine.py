@@ -5,7 +5,10 @@ import difflib
 import time
 import threading
 from dotenv import load_dotenv
-from client_config import SYSTEM_PROMPT, CLINIC_PHONE, CLINIC_EMAIL, INSTANT_ANSWERS, CLIENT_NAME
+from client_config import (
+    SYSTEM_PROMPT, CLINIC_PHONE, CLINIC_EMAIL, INSTANT_ANSWERS, CLIENT_NAME,
+    GREETING_REPLY, EMERGENCY_MESSAGE, FALLBACK_MSG, CURRENCY_SYMBOL,
+)
 from llm_client import call_llm, stream_llm
 from security import is_blocked, SAFE_REPLY
 
@@ -13,7 +16,6 @@ load_dotenv()
 
 DB_DIR = "chroma_db"
 COLLECTION_NAME = "client_knowledge"
-FALLBACK_MSG = f"I don't have that information. Please contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."
 AI_UNAVAILABLE_MSG = f"Sorry, I'm having trouble connecting right now. Please contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."
 
 # --- IN-MEMORY CACHE (wipes on deploy, saves API cost during runtime) ---
@@ -111,7 +113,8 @@ def clean_llm_output(text):
     if not text:
         return text
     text = re.sub(r'<[^>]+>', '', text)
-    text = re.sub(r'£\s*(\d+)\s+(\d+)', r'£\1\2', text)
+    currency_esc = re.escape(CURRENCY_SYMBOL)
+    text = re.sub(rf'{currency_esc}\s*(\d+)\s+(\d+)', rf'{CURRENCY_SYMBOL}\1\2', text)
     text = re.sub(r'\b(\d+)\s+(\d{3})\b', r'\1\2', text)
 
     lines = text.split('\n')
@@ -150,7 +153,7 @@ def get_context(search_query: str):
                 range(len(docs)),
                 key=lambda i: (
                     2 if "fees.txt" in metas[i].get("source", "") else 0,
-                    1 if "£" in docs[i] else 0,
+                    1 if CURRENCY_SYMBOL in docs[i] else 0,
                     1 if any(c.isdigit() for c in docs[i]) else 0,
                 ),
                 reverse=True,
@@ -179,7 +182,7 @@ def check_fast_path(question: str):
     q = question.lower().strip()
 
     if any(w in q for w in ["hello", "hi ", "hey", "good morning", "good afternoon"]):
-        return "Hello! How can I help you today?"
+        return GREETING_REPLY
     if any(w in q for w in ["thank", "thanks"]):
         return "You're welcome! Let me know if you need anything else."
 
@@ -196,11 +199,7 @@ def check_fast_path(question: str):
     # Only trigger emergency fast-path if it is not an inquiry about emergency appointment cost/fee
     if any(w in q for w in emergency_keywords) and not is_price_intent:
         if not any(w in q for w in ["last year", "past", "previously", "used to"]):
-            return (
-                "This sounds like a dental emergency. If you have trouble swallowing, "
-                "breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E "
-                f"immediately. Otherwise, call the clinic at {CLINIC_PHONE}."
-            )
+            return EMERGENCY_MESSAGE
 
     rank_words = ["best", "top", "most famous", "recommended"]
     staff_words = [

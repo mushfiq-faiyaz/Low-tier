@@ -1,5 +1,4 @@
-// Low Tier Widget — Basic UI, Vector Search, No Memory, 50 questions/day.
-// Endpoint: https://lite-rag.onrender.com/chat/stream
+// Low Tier Widget — Basic UI, Vector Search, No Memory.
 
 (function () {
     const _isLocalStatic = window.location.protocol === "file:"
@@ -47,67 +46,28 @@
         return res;
     }
 
-    // --- Basic theme ---
-    const PRIMARY_COLOR = "#1e40af";
-    const BORDER_COLOR = "#e5e7eb";
-    const BOT_BG = "#f9fafb";
+    // --- Basic theme (overridden by /config) ---
+    let PRIMARY_COLOR = "#1e40af";
+    let BORDER_COLOR = "#e5e7eb";
+    let BOT_BG = "#f9fafb";
 
-    // --- Friendly daily limit ---
-    const MAX_DAILY_LIMIT = 50;
-    const LIMIT_MESSAGE = "My shift has ended for today! Please call the clinic directly for further help.";
+    // --- Friendly daily limit (overridden by /config) ---
+    let MAX_DAILY_LIMIT = 50;
+    let LIMIT_MESSAGE = "My shift has ended for today! Please call the clinic directly for further help.";
 
-    // --- Values from /config (with robust client defaults) ---
-    let CLIENT_NAME = "Bright Smile Dental";
-    let QUICK_ACTIONS = [
-        "Treatment Pricing",
-        "Emergency Dentist",
-        "Opening Hours"
-    ];
+    // --- Values from /config (generic placeholders until /config loads) ---
+    let CLIENT_NAME = "Clinic Assistant";
+    let QUICK_ACTIONS = [];
     let WELCOME_MESSAGE = "Hi! How can I help you today?";
-    let BOOKING_URL = "https://booking.brightsmile.co.uk";
-    let PRIVACY_POLICY_URL = "https://ranfie.com/privacy";
+    let BOOKING_URL = "";
+    let PRIVACY_POLICY_URL = "#";
     const NOTICE_STORAGE_KEY = "ranfie_notice_seen_v2";
-    let CLINIC_PHONE = "0161 234 5678";
-    let CLINIC_EMAIL = "hello@brightsmile.co.uk";
-    let CLINIC_ADDRESS = "42 King Street, Manchester M2 4LQ";
-    let INSTANT_ANSWERS = {
-        "location": {
-            "keywords": ["where are you", "where is the clinic", "where is the practice", "clinic address", "address", "postcode", "find you"],
-            "response": "Our clinic is located at 42 King Street, Manchester M2 4LQ."
-        },
-        "phone": {
-            "keywords": ["phone number", "contact number", "call you", "phone", "telephone"],
-            "response": "You can call us on 0161 234 5678."
-        },
-        "email": {
-            "keywords": ["email", "mail you", "contact email"],
-            "response": "You can email us at hello@brightsmile.co.uk."
-        },
-        "booking_link": {
-            "keywords": ["booking link", "book online", "how to book", "booking url", "booking", "book appointment"],
-            "response": "Here is the booking link: [Book online](https://booking.brightsmile.co.uk)"
-        },
-        "broad_pricing": {
-            "keywords": ["treatment pricing", "price list", "all prices"],
-            "response": "We offer a range of treatments. Here are some popular options:\n- Dental Check-up: £75\n- Invisalign: from £1800\n- Dental Implants: £3200\n- Teeth Whitening: £425\n\nWould you like the price for a specific treatment? I have the full fee guide."
-        },
-        "emergency_info": {
-            "keywords": ["emergency dentist", "emergency"],
-            "response": "This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at 0161 234 5678."
-        },
-        "hours_weekend": {
-            "keywords": ["saturday", "sunday", "weekend"],
-            "response": "We are open on Saturdays from 9:00 am to 1:00 pm. We are closed on Sundays. For out-of-hours emergencies, please call NHS 111."
-        },
-        "hours_evening": {
-            "keywords": ["evening", "night", "late"],
-            "response": "We normally close at 5:30 pm, but we offer late evening appointments on Wednesdays until 7:00 pm."
-        },
-        "hours_weekday": {
-            "keywords": ["opening hours", "opening times", "open hours", "what time are you open", "when are you open", "hours", "monday", "tuesday", "wednesday", "thursday", "friday"],
-            "response": "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late evening hours on Wednesdays until 7:00 pm. Saturdays 9:00 am to 1:00 pm."
-        }
-    };
+    let CLINIC_PHONE = "";
+    let CLINIC_EMAIL = "";
+    let CLINIC_ADDRESS = "";
+    let EMERGENCY_NOTICE = "AI assistant, not medical advice. Please don't share personal or health details.";
+    let FOOTER_NOTICE = "AI assistant · Confirm prices with clinic";
+    let INSTANT_ANSWERS = {};
 
     // --- State ---
     let chatLog = [];
@@ -118,11 +78,51 @@
     const iconChat = `<svg viewBox="0 0 24 24" fill="currentColor" style="width:22px; height:22px;"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>`;
     const iconClose = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="width:18px; height:18px; display:block;"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
     const iconSend = `<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:18px; height:18px;"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>`;
-    const botAvatarHtml = `<div class="lr-bot-avatar" id="lr-bot-avatar" style="background:${PRIMARY_COLOR}; color:white;">R</div>`;
+    function getBotAvatarHtml() {
+        const initial = (CLIENT_NAME || "C").charAt(0).toUpperCase();
+        return `<div class="lr-bot-avatar">${initial}</div>`;
+    }
+
+    function hexToRgba(hex, alpha) {
+        if (!hex || typeof hex !== "string") return null;
+        let clean = hex.replace("#", "").trim();
+        if (clean.length === 3) {
+            clean = clean.split("").map(c => c + c).join("");
+        }
+        if (clean.length !== 6) return null;
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null;
+        return `rgba(${r},${g},${b},${alpha})`;
+    }
+
+    function applyTheme(primary, border, botBg) {
+        if (primary) {
+            PRIMARY_COLOR = primary;
+            container.style.setProperty("--lr-primary", primary);
+            const ring = hexToRgba(primary, 0.12);
+            if (ring) container.style.setProperty("--lr-primary-ring", ring);
+        }
+        if (border) {
+            BORDER_COLOR = border;
+            container.style.setProperty("--lr-border", border);
+        }
+        if (botBg) {
+            BOT_BG = botBg;
+            container.style.setProperty("--lr-bot-bg", botBg);
+        }
+    }
 
     // --- Styles ---
     const style = document.createElement('style');
     style.innerHTML = `
+        #lr-widget-container {
+            --lr-primary: ${PRIMARY_COLOR};
+            --lr-border: ${BORDER_COLOR};
+            --lr-bot-bg: ${BOT_BG};
+            --lr-primary-ring: rgba(30,64,175,0.12);
+        }
         #lr-widget-container * {
             box-sizing: border-box;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -132,7 +132,7 @@
 
         #lr-chat-btn {
             position: fixed; bottom: 20px; right: 20px; width: 52px; height: 52px;
-            background: ${PRIMARY_COLOR}; border-radius: 50%; border: none; cursor: pointer;
+            background: var(--lr-primary); border-radius: 50%; border: none; cursor: pointer;
             box-shadow: 0 4px 14px rgba(0,0,0,0.2);
             display: flex; align-items: center; justify-content: center;
             color: white; z-index: 999999;
@@ -143,7 +143,7 @@
             position: fixed; bottom: 82px; right: 20px; width: 360px; height: 560px;
             max-height: calc(100vh - 110px);
             background: #ffffff;
-            border: 1px solid ${BORDER_COLOR};
+            border: 1px solid var(--lr-border);
             border-radius: 12px;
             box-shadow: 0 10px 30px rgba(0,0,0,0.15);
             display: none; flex-direction: column; overflow: hidden; z-index: 999999;
@@ -151,7 +151,7 @@
         #lr-chat-window.lr-open { display: flex; }
 
         #lr-header {
-            background: ${PRIMARY_COLOR}; color: white;
+            background: var(--lr-primary); color: white;
             padding: 14px 16px; font-weight: 600; font-size: 15px;
             display: flex; justify-content: space-between; align-items: center;
         }
@@ -163,7 +163,7 @@
             background: #ffffff;
         }
         #lr-messages::-webkit-scrollbar { width: 4px; }
-        #lr-messages::-webkit-scrollbar-thumb { background: ${BORDER_COLOR}; border-radius: 10px; }
+        #lr-messages::-webkit-scrollbar-thumb { background: var(--lr-border); border-radius: 10px; }
 
         .lr-msg-row { display: flex; align-items: flex-end; gap: 8px; width: 100%; }
         .lr-msg-row.user { justify-content: flex-end; }
@@ -171,8 +171,9 @@
 
         .lr-bot-avatar {
             width: 24px; height: 24px; border-radius: 50%;
+            background: var(--lr-primary); color: white;
             display: flex; align-items: center; justify-content: center;
-            color: white; font-size: 12px; font-weight: 700; flex-shrink: 0;
+            font-size: 12px; font-weight: 700; flex-shrink: 0;
         }
 
         .lr-system-msg-row { display: flex; justify-content: center; width: 100%; }
@@ -187,11 +188,11 @@
             font-size: 14px; line-height: 1.5; word-wrap: break-word;
             width: fit-content; position: relative;
         }
-        .lr-msg.user { background: ${PRIMARY_COLOR}; color: white; border-bottom-right-radius: 3px; }
-        .lr-msg.bot  { background: ${BOT_BG}; color: #1f2937; border: 1px solid ${BORDER_COLOR}; border-bottom-left-radius: 3px; }
+        .lr-msg.user { background: var(--lr-primary); color: white; border-bottom-right-radius: 3px; }
+        .lr-msg.bot  { background: var(--lr-bot-bg); color: #1f2937; border: 1px solid var(--lr-border); border-bottom-left-radius: 3px; }
 
         .lr-msg-text { word-wrap: break-word; }
-        .lr-msg-text a { color: ${PRIMARY_COLOR}; text-decoration: underline; word-break: break-word; }
+        .lr-msg-text a { color: var(--lr-primary); text-decoration: underline; word-break: break-word; }
         .lr-msg.bot ul { margin: 6px 0; padding-left: 18px; }
         .lr-msg.bot li { margin: 0 0 4px 0; line-height: 1.4; }
         .lr-timestamp { font-size: 10px; color: #9ca3af; margin-top: 4px; }
@@ -220,15 +221,15 @@
             gap: 6px; margin-top: 4px; padding-left: 32px; width: 100%;
         }
         .lr-action-chip {
-            background: #ffffff; border: 1px solid ${PRIMARY_COLOR};
-            color: ${PRIMARY_COLOR}; padding: 7px 14px; border-radius: 16px;
+            background: #ffffff; border: 1px solid var(--lr-primary);
+            color: var(--lr-primary); padding: 7px 14px; border-radius: 16px;
             font-size: 13px; font-weight: 500; cursor: pointer;
             width: fit-content;
         }
-        .lr-action-chip:hover { background: ${PRIMARY_COLOR}; color: white; }
+        .lr-action-chip:hover { background: var(--lr-primary); color: white; }
 
         #lr-legal-container {
-            background: #ffffff; border-top: 1px solid ${BORDER_COLOR}; padding: 20px 20px 14px 20px; display: none;
+            background: #ffffff; border-top: 1px solid var(--lr-border); padding: 20px 20px 14px 20px; display: none;
             flex-direction: column; overflow-y: auto; flex-shrink: 1; min-height: 0;
         }
         .lr-legal-title { font-size: 16px; font-weight: 600; margin-bottom: 10px; color: #111827; letter-spacing: -0.01em; }
@@ -241,7 +242,7 @@
         }
         .lr-legal-text { font-size: 13.5px; color: #4b5563; margin-bottom: 20px; line-height: 1.55; }
         #lr-inline-agree-btn {
-            background: ${PRIMARY_COLOR}; color: white; border: none; padding: 12px 16px;
+            background: var(--lr-primary); color: white; border: none; padding: 12px 16px;
             border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; width: 100%;
             transition: filter 0.15s ease;
         }
@@ -258,13 +259,13 @@
 
         #lr-action-buttons {
             display: flex; gap: 8px; padding: 10px 12px 4px 12px;
-            background: white; border-top: 1px solid ${BORDER_COLOR};
+            background: white; border-top: 1px solid var(--lr-border);
         }
         .lr-action-btn {
             flex: 1; text-align: center; padding: 9px; border-radius: 8px;
             font-size: 13px; font-weight: 600; text-decoration: none;
             cursor: pointer; border: none;
-            background: ${PRIMARY_COLOR}; color: white;
+            background: var(--lr-primary); color: white;
         }
         .lr-action-btn:hover { filter: brightness(0.95); }
 
@@ -279,10 +280,10 @@
             height: 38px;
             box-sizing: border-box;
         }
-        #lr-input:focus { border-color: ${PRIMARY_COLOR}; box-shadow: 0 0 0 3px rgba(30,64,175,0.12); }
+        #lr-input:focus { border-color: var(--lr-primary); box-shadow: 0 0 0 3px var(--lr-primary-ring); }
 
         #lr-send {
-            background: ${PRIMARY_COLOR}; color: white; border: none; border-radius: 50%;
+            background: var(--lr-primary); color: white; border: none; border-radius: 50%;
             width: 38px; height: 38px; cursor: pointer;
             display: flex; align-items: center; justify-content: center;
             flex-shrink: 0;
@@ -292,7 +293,7 @@
         #lr-branding {
             text-align: center; font-size: 10.5px; color: #6b7280;
             padding: 9px 10px; background: #f9fafb;
-            border-top: 1px solid ${BORDER_COLOR}; line-height: 1.4;
+            border-top: 1px solid var(--lr-border); line-height: 1.4;
             letter-spacing: 0.01em;
         }
         #lr-branding strong { color: #374151; font-weight: 600; }
@@ -328,8 +329,8 @@
             <div id="lr-legal-container">
                 <div class="lr-legal-title">Before we start</div>
                 <div class="lr-legal-badge">Powered by RanFie</div>
-                <div class="lr-legal-text">
-                    AI assistant, not medical advice. Please don't share personal or health details. Emergency? Call 999.
+                <div id="lr-legal-text" class="lr-legal-text">
+                    ${EMERGENCY_NOTICE}
                 </div>
                 <button id="lr-inline-agree-btn">Start chat</button>
                 <div class="lr-legal-links">
@@ -347,7 +348,7 @@
             </div>
 
             <div id="lr-branding">
-                AI assistant · Confirm prices with clinic · Emergency? 999
+                ${FOOTER_NOTICE}
             </div>
         </div>
     `;
@@ -433,7 +434,7 @@
         }
         const row = document.createElement('div');
         row.className = `lr-msg-row ${role === 'user' ? 'user' : 'bot'}`;
-        const avatar = role === 'user' ? '' : botAvatarHtml;
+        const avatar = role === 'user' ? '' : getBotAvatarHtml();
         row.innerHTML = avatar + `<div class="lr-msg ${role}"><div class="lr-msg-text">${formatText(text)}</div><div class="lr-timestamp">${time}</div></div>`;
         messages.appendChild(row);
         scrollToBottom();
@@ -672,7 +673,7 @@
 
         const botRow = document.createElement('div');
         botRow.className = 'lr-msg-row bot';
-        botRow.innerHTML = botAvatarHtml + `<div class="lr-msg bot"><div class="lr-typing-indicator"><span></span><span></span><span></span></div></div>`;
+        botRow.innerHTML = getBotAvatarHtml() + `<div class="lr-msg bot"><div class="lr-typing-indicator"><span></span><span></span><span></span></div></div>`;
         messages.appendChild(botRow);
         scrollToBottom();
 
@@ -818,12 +819,29 @@
                 return res.json();
             })
             .then(data => {
+                applyTheme(data.primary_color, data.border_color, data.bot_bg);
+                if (typeof data.max_daily_limit === "number") {
+                    MAX_DAILY_LIMIT = data.max_daily_limit;
+                    checkLimits();
+                }
+                if (data.limit_message) LIMIT_MESSAGE = data.limit_message;
+                if (data.emergency_notice) {
+                    EMERGENCY_NOTICE = data.emergency_notice;
+                    const legalEl = document.getElementById('lr-legal-text');
+                    if (legalEl) legalEl.textContent = EMERGENCY_NOTICE;
+                }
+                if (data.footer_notice) {
+                    FOOTER_NOTICE = data.footer_notice;
+                    const brandEl = document.getElementById('lr-branding');
+                    if (brandEl) brandEl.textContent = FOOTER_NOTICE;
+                }
                 if (data.client_name) {
                     CLIENT_NAME = data.client_name;
                     const nameEl = document.getElementById('lr-client-name-display');
                     if (nameEl) nameEl.innerText = CLIENT_NAME;
-                    const avatar = document.getElementById('lr-bot-avatar');
-                    if (avatar) avatar.textContent = CLIENT_NAME.charAt(0).toUpperCase();
+                    document.querySelectorAll('.lr-bot-avatar').forEach(av => {
+                        av.textContent = CLIENT_NAME.charAt(0).toUpperCase();
+                    });
                 }
                 if (data.quick_actions && Array.isArray(data.quick_actions)) {
                     QUICK_ACTIONS = data.quick_actions;
@@ -841,6 +859,7 @@
                 }
                 if (data.clinic_phone) CLINIC_PHONE = data.clinic_phone;
                 if (data.clinic_email) CLINIC_EMAIL = data.clinic_email;
+                if (data.clinic_address) CLINIC_ADDRESS = data.clinic_address;
                 if (data.privacy_policy_url) {
                     PRIVACY_POLICY_URL = data.privacy_policy_url;
                     document.querySelectorAll('.lr-privacy-link').forEach(link => {

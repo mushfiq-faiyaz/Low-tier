@@ -22,7 +22,10 @@ from dotenv import load_dotenv
 
 from client_config import (
     CLIENT_NAME, QUICK_ACTIONS, WELCOME_MESSAGE, INSTANT_ANSWERS,
-    BOOKING_URL, CLINIC_PHONE, CLINIC_EMAIL, PRIVACY_POLICY_URL,
+    BOOKING_URL, CLINIC_PHONE, CLINIC_EMAIL, CLINIC_ADDRESS, PRIVACY_POLICY_URL,
+    PRIMARY_COLOR, BORDER_COLOR, BOT_BG,
+    MAX_DAILY_LIMIT, DAILY_LIMIT_PER_IP, SESSION_TTL, LIMIT_MESSAGE,
+    EMERGENCY_NOTICE, FOOTER_NOTICE, FRIENDLY_ERROR_MSG,
 )
 
 load_dotenv()
@@ -72,8 +75,6 @@ def _verify_origin(request: Request, token: str = ""):
 _sessions = {}       # token -> {"ip": str, "created_at": float}
 _daily_usage = {}    # "ip|YYYY-MM-DD" -> request count
 _session_lock = threading.Lock()
-SESSION_TTL = 3600            # seconds — session tokens live 1 hour
-DAILY_LIMIT_PER_IP = 100      # server-enforced daily request cap
 
 
 def _get_real_ip(request: Request) -> str:
@@ -157,8 +158,6 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan)
 app.state.limiter = limiter
 
-FRIENDLY_ERROR_MSG = f"Sorry, something went wrong. Please try again in a moment or contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."
-
 
 @app.exception_handler(RateLimitExceeded)
 async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
@@ -214,7 +213,15 @@ def get_config(request: Request):
         "booking_url": BOOKING_URL,
         "clinic_phone": CLINIC_PHONE,
         "clinic_email": CLINIC_EMAIL,
+        "clinic_address": CLINIC_ADDRESS,
         "privacy_policy_url": PRIVACY_POLICY_URL,
+        "primary_color": PRIMARY_COLOR,
+        "border_color": BORDER_COLOR,
+        "bot_bg": BOT_BG,
+        "max_daily_limit": MAX_DAILY_LIMIT,
+        "limit_message": LIMIT_MESSAGE,
+        "emergency_notice": EMERGENCY_NOTICE,
+        "footer_notice": FOOTER_NOTICE,
     }
 
 
@@ -252,7 +259,7 @@ def health(request: Request):
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Health Check - Dental Assistant</title>
+    <title>Health Check - {CLIENT_NAME}</title>
     <style>
         body {{
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;

@@ -1,24 +1,107 @@
-# ==========================================
-# CLIENT CONFIGURATION — LOW TIER
-# ==========================================
-# Only clinic-specific data lives here.
-# No memory settings, no lead-capture config,
-# no premium styling — those are Mid/Max features.
+# ==============================================================================
+# CLINIC SETTINGS — EDIT THIS FILE FOR EACH NEW CLINIC
+# ==============================================================================
+# This is the ONLY code file you need to edit for a new clinic.
+# Do NOT put secret keys, passwords, or ALLOWED_ORIGINS here (those go in
+# your .env file locally and in Render's Environment Variables online).
 
+# ------------------------------------------------------------------------------
+# 1. CLINIC DETAILS
+# ------------------------------------------------------------------------------
+# The clinic's name shown at the top of the chat window.
 CLIENT_NAME = "Bright Smile Dental"
-CLINIC_PHONE = "0161 234 5678"
-CLINIC_EMAIL = "hello@brightsmile.co.uk"
-CLINIC_ADDRESS = "42 King Street, Manchester M2 4LQ"
-BOOKING_URL = "https://booking.brightsmile.co.uk"
-PRIVACY_POLICY_URL = "https://ranfie.com/privacy"
 
+# Main phone number shown in answers and when the bot cannot help.
+CLINIC_PHONE = "0161 234 5678"
+
+# Public contact email address shown when visitors ask for email or help.
+CLINIC_EMAIL = "hello@brightsmile.co.uk"
+
+# Full street address and postcode of the clinic.
+CLINIC_ADDRESS = "42 King Street, Manchester M2 4LQ"
+
+# Currency symbol used in the clinic's price list (e.g. "£", "$", "€").
+CURRENCY_SYMBOL = "£"
+
+# ------------------------------------------------------------------------------
+# 2. LINKS
+# ------------------------------------------------------------------------------
+# Link to the clinic's online booking page (used on the "Book Appointment" button).
+BOOKING_URL = "https://booking.brightsmile.co.uk"
+
+# Link to the privacy policy shown on the welcome notice screen.
+PRIVACY_POLICY_URL = "https://ragbyranfie.vercel.app/privacy"
+
+# ------------------------------------------------------------------------------
+# 3. CHATBOT COLOURS
+# ------------------------------------------------------------------------------
+# Main colour for the chat bubble, header, user messages, and buttons (hex code).
+PRIMARY_COLOR = "#1e40af"
+
+# Subtle border colour around the chat window and bot message bubbles.
+BORDER_COLOR = "#e5e7eb"
+
+# Background colour of the bot's message bubbles.
+BOT_BG = "#f9fafb"
+
+# ------------------------------------------------------------------------------
+# 4. GREETING & SUGGESTED QUESTIONS
+# ------------------------------------------------------------------------------
+# First message the visitor sees when they open the chat.
+WELCOME_MESSAGE = "Hi! How can I help you today?"
+
+# Instant reply when a visitor simply types "hi", "hello", or "good morning".
+GREETING_REPLY = "Hello! How can I help you today?"
+
+# Clickable starter buttons shown below the welcome message (keep to 3 short items).
+# If you rename these, make sure matching keywords exist in INSTANT_ANSWERS below.
 QUICK_ACTIONS = [
     "Treatment Pricing",
     "Emergency Dentist",
     "Opening Hours"
 ]
 
-# --- INSTANT FAST-PATH ANSWERS ---
+# ------------------------------------------------------------------------------
+# 5. DAILY LIMITS & MESSAGES
+# ------------------------------------------------------------------------------
+# Maximum AI questions one visitor's browser can ask per day.
+MAX_DAILY_LIMIT = 50
+
+# Maximum AI requests allowed per IP address per day on the server.
+DAILY_LIMIT_PER_IP = 100
+
+# How long a visitor's chat session token stays valid, in seconds (3600 = 1 hour).
+SESSION_TTL = 3600
+
+# Message shown when a visitor reaches their daily question limit.
+LIMIT_MESSAGE = "My shift has ended for today! Please call the clinic directly for further help."
+
+# ------------------------------------------------------------------------------
+# 6. EMERGENCY & FALLBACK WORDING
+# ------------------------------------------------------------------------------
+# Full reply shown when someone describes a dental emergency.
+EMERGENCY_MESSAGE = (
+    "This sounds like a dental emergency. If you have trouble swallowing, "
+    "breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E "
+    f"immediately. Otherwise, call the clinic at {CLINIC_PHONE}."
+)
+
+# Short disclaimer shown before the visitor starts chatting.
+EMERGENCY_NOTICE = "AI assistant, not medical advice. Please don't share personal or health details. Emergency? Call 999."
+
+# Small footer line at the very bottom of the chat window.
+FOOTER_NOTICE = "AI assistant · Confirm prices with clinic · Emergency? 999"
+
+# Reply shown when the chatbot cannot find an answer in the clinic's documents.
+FALLBACK_MSG = f"I don't have that information. Please contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."
+
+# Reply shown if there is a temporary server or connection error.
+FRIENDLY_ERROR_MSG = f"Sorry, something went wrong. Please try again in a moment or contact the clinic directly at {CLINIC_PHONE} or email {CLINIC_EMAIL}."
+
+# ------------------------------------------------------------------------------
+# 7. INSTANT ANSWERS (NO AI COST — MATCHES KEYWORDS IMMEDIATELY)
+# ------------------------------------------------------------------------------
+# Update the opening hours, example prices, and emergency numbers for the clinic.
 INSTANT_ANSWERS = {
     "location": {
         "keywords": ["where are you", "where is the clinic", "where is the practice", "clinic address", "address", "postcode", "find you"],
@@ -42,7 +125,7 @@ INSTANT_ANSWERS = {
     },
     "emergency_info": {
         "keywords": ["emergency dentist", "emergency"],
-        "response": f"This sounds like a dental emergency. If you have trouble swallowing, breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E immediately. Otherwise, call the clinic at {CLINIC_PHONE}."
+        "response": EMERGENCY_MESSAGE
     },
     "hours_weekend": {
         "keywords": ["saturday", "sunday", "weekend"],
@@ -58,6 +141,10 @@ INSTANT_ANSWERS = {
     }
 }
 
+# ------------------------------------------------------------------------------
+# 8. AI INSTRUCTIONS (SYSTEM PROMPT)
+# ------------------------------------------------------------------------------
+# Rules the AI must follow when answering questions from the clinic's documents.
 SYSTEM_PROMPT = f"""You are the assistant for this dental clinic. Answer only from the provided context.
 
 YOU ARE ANSWERING ONE ISOLATED QUESTION. You have no conversation history and no memory of previous messages. Never say "as I mentioned earlier" or reference prior turns.
@@ -80,5 +167,3 @@ RULES:
 - Booking: you cannot book. When answering about treatments or appointments, append: Here is the booking link: [Book online]({BOOKING_URL})
 - Unknown answer: say "I don't have that information" and give phone {CLINIC_PHONE} and email {CLINIC_EMAIL}.
 """
-
-WELCOME_MESSAGE = "Hi! How can I help you today?"

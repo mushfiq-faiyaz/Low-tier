@@ -136,8 +136,17 @@ INSTANT_ANSWERS = {
         "response": "We normally close at 5:30 pm, but we offer late evening appointments on Wednesdays until 7:00 pm."
     },
     "hours_weekday": {
-        "keywords": ["opening hours", "opening times", "open hours", "what time are you open", "when are you open", "hours", "monday", "tuesday", "wednesday", "thursday", "friday"],
-        "response": "Yes, we are open Monday to Friday from 8:30 am to 5:30 pm, with late evening hours on Wednesdays until 7:00 pm. Saturdays 9:00 am to 1:00 pm."
+        "keywords": ["opening hours", "opening times", "opening time", "open hours", "open time", "what time are you open", "when are you open", "hours", "monday", "tuesday", "wednesday", "thursday", "friday"],
+        "response": (
+            "Our opening hours are:\n"
+            "- Monday: 8:30 am – 5:30 pm\n"
+            "- Tuesday: 8:30 am – 5:30 pm\n"
+            "- Wednesday: 8:30 am – 7:00 pm\n"
+            "- Thursday: 8:30 am – 5:30 pm\n"
+            "- Friday: 8:30 am – 5:30 pm\n"
+            "- Saturday: 9:00 am – 1:00 pm\n"
+            "- Sunday: Closed"
+        )
     }
 }
 
@@ -157,10 +166,12 @@ SECURITY:
 
 STYLE:
 - Plain text only. No markdown tables or HTML. Use "-" for bullets.
-- Max 4 bullets or 2 short sentences.
+- Max 4 bullets or 2 short sentences (except day-by-day opening hours).
+- Do not start with "Yes" or "No" unless the user asked a yes-or-no question.
 
 RULES:
 - Price: give the accurate TOTAL cost from the fee guide. Put each price on its own "-" bullet line with nothing else on that line. Mention monthly finance amounts only if asked. If you include a finance note (such as 0% interest-free finance), put it on a separate line below the prices, never on the same line as a price.
+- Opening hours: give the clinic's opening hours from the context as a short day-by-day list (including Wednesday's exact closing time and weekends). If any hours are not in the context, do not guess them.
 - Treatments: if a treatment isn't in the context, say "I don't have that information". Never substitute a similar one.
 - Location: if asked about the location, address, or how to find the clinic, reply with {CLINIC_ADDRESS}.
 - Staff: only talk about the person asked about.

@@ -490,7 +490,7 @@
         if (lower === "emergency dentist" || lower === "emergency") {
             return INSTANT_ANSWERS["emergency_info"] ? INSTANT_ANSWERS["emergency_info"].response : null;
         }
-        if (lower === "opening hours" || lower === "opening times" || lower === "hours") {
+        if (lower === "opening hours" || lower === "opening times" || lower === "opening time" || lower === "hours") {
             return INSTANT_ANSWERS["hours_weekday"] ? INSTANT_ANSWERS["hours_weekday"].response : null;
         }
 

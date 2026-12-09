@@ -167,6 +167,19 @@ def get_context(search_query: str):
             docs = [docs[i] for i in order]
             metas = [metas[i] for i in order]
 
+        has_hours_intent = any(
+            w in search_query.lower()
+            for w in ["open", "opening", "close", "closing", "hours", "time"]
+        )
+        if has_hours_intent and not has_price_intent:
+            order = sorted(
+                range(len(docs)),
+                key=lambda i: 1 if "contact.txt" in metas[i].get("source", "") else 0,
+                reverse=True,
+            )
+            docs = [docs[i] for i in order]
+            metas = [metas[i] for i in order]
+
         context_text = ""
         sources = []
         seen = set()

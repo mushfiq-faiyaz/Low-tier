@@ -114,8 +114,14 @@ def clean_llm_output(text):
         return text
     text = re.sub(r'<[^>]+>', '', text)
     currency_esc = re.escape(CURRENCY_SYMBOL)
-    text = re.sub(rf'{currency_esc}\s*(\d+)\s+(\d+)', rf'{CURRENCY_SYMBOL}\1\2', text)
-    text = re.sub(r'\b(\d+)\s+(\d{3})\b', r'\1\2', text)
+    text = re.sub(rf'{currency_esc}[ \t]+(\d)', rf'{CURRENCY_SYMBOL}\1', text)
+    text = re.sub(r'\b(\d{1,3})[ \t]+(\d{3})\b(?!%)', r'\1\2', text)
+    text = re.sub(
+        rf'({currency_esc}\s*\d[\d,.]*(?:\s*[-–]\s*{currency_esc}?\s*\d[\d,.]*)?)[.,;: \t]+((?:0%\s*)?interest-free\b|finance\s+is\s+available\b|monthly\s+finance\b)',
+        r'\1\n\2',
+        text,
+        flags=re.IGNORECASE,
+    )
 
     lines = text.split('\n')
     unique_lines = set()

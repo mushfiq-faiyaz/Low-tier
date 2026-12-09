@@ -81,9 +81,9 @@ LIMIT_MESSAGE = "My shift has ended for today! Please call the clinic directly f
 # ------------------------------------------------------------------------------
 # Full reply shown when someone describes a dental emergency.
 EMERGENCY_MESSAGE = (
-    "This sounds like a dental emergency. If you have trouble swallowing, "
-    "breathing, severe swelling, or a knocked-out tooth, call 999 or go to A&E "
-    f"immediately. Otherwise, call the clinic at {CLINIC_PHONE}."
+    "Call 999 or go to A&E if you have heavy bleeding that won't stop, "
+    "serious swelling, or trouble breathing or swallowing. Otherwise, call "
+    f"the clinic on {CLINIC_PHONE}, or NHS 111 if it's closed."
 )
 
 # Short disclaimer shown before the visitor starts chatting.
@@ -160,10 +160,10 @@ STYLE:
 - Max 4 bullets or 2 short sentences.
 
 RULES:
-- Price: give the accurate TOTAL cost from the fee guide. If there are multiple options, list them clearly with "-" bullets. Mention monthly finance only if asked.
+- Price: give the accurate TOTAL cost from the fee guide. Put each price on its own "-" bullet line with nothing else on that line. Mention monthly finance amounts only if asked. If you include a finance note (such as 0% interest-free finance), put it on a separate line below the prices, never on the same line as a price.
 - Treatments: if a treatment isn't in the context, say "I don't have that information". Never substitute a similar one.
 - Location: if asked about the location, address, or how to find the clinic, reply with {CLINIC_ADDRESS}.
 - Staff: only talk about the person asked about.
-- Booking: you cannot book. When answering about treatments or appointments, append: Here is the booking link: [Book online]({BOOKING_URL})
+- Booking: you cannot book. Only include the booking link ([Book online]({BOOKING_URL})) when the user specifically asks to book or asks for the booking link. Never add it to other replies.
 - Unknown answer: say "I don't have that information" and give phone {CLINIC_PHONE} and email {CLINIC_EMAIL}.
 """

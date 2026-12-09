@@ -386,6 +386,10 @@
     function formatText(text) {
         if (!text) return "";
         let cleanText = text.replace(/<[^>]*>?/gm, (m) => (m.includes('<li>') ? '- ' : ''));
+        cleanText = cleanText.replace(
+            /([£$€]\s*\d[\d,.]*(?:\s*[-–]\s*[£$€]?\s*\d[\d,.]*)?)[.,;: \t]+((?:0%\s*)?interest-free\b|finance\s+is\s+available\b|monthly\s+finance\b)/gi,
+            '$1\n$2'
+        );
         let html = cleanText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
         html = html.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");

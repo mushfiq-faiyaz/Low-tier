@@ -30,7 +30,7 @@ CURRENCY_SYMBOL = "£"
 BOOKING_URL = "https://booking.brightsmile.co.uk"
 
 # Link to the privacy policy shown on the welcome notice screen.
-PRIVACY_POLICY_URL = "https://ragbyranfie.vercel.app/privacy"
+PRIVACY_POLICY_URL = "https://ranfie.com/privacy/"
 
 # ------------------------------------------------------------------------------
 # 3. CHATBOT COLOURS
